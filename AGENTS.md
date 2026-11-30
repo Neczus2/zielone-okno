@@ -1,0 +1,81 @@
+# Zielone Okno
+
+Aplikacja dla kierowcy samochodu elektrycznego: miks energetyczny Wielkiej Brytanii, najczystsze okno ładowania i rezerwacje ładowarek. Zadanie rekrutacyjne, wersja demo.
+
+## Zasady pracy
+
+- Prosty, czytelny kod, który przejmie inny programista. Autor musi umieć wyjaśnić każdą linię.
+- Realizuj tylko zakres bieżącego etapu. Nie twórz kodu, plików ani zależności na zapas.
+- Bez abstrakcji, które mają jedno użycie. Bez Turborepo, Dockera, bibliotek do stanu i innych narzędzi spoza tego pliku, chyba że prompt o nie prosi.
+- Obsługuj błędy, które realnie wystąpią (sieć, walidacja, baza, zewnętrzne API). Nie rozbudowuj rzadkich przypadków.
+- TypeScript w trybie `strict`, bez `any`.
+- Nazwy w kodzie po angielsku, teksty w interfejsie po polsku.
+- Sekretów nie ma w repozytorium. Pliki `.env` są ignorowane, w repo tylko `.env.example`.
+- Nie wykonuj `git commit` ani `git push` bez prośby.
+- Po zmianach uruchom sprawdzenie typów, build i testy (jeśli istnieją). Napisz, co uruchomiłeś i z jakim wynikiem.
+
+## Stos i architektura
+
+- Monorepo na npm workspaces: `apps/web` i `apps/api`, jeden lockfile w katalogu głównym.
+- `apps/web`: React, TypeScript, Vite.
+- `apps/api`: Node.js 24, Express 5, TypeScript, ESM, Zod, `pg`.
+- TypeScript 6.x. Nie używać 7.x (ryzyko błędów buildu na Vercel).
+- Baza: Supabase Postgres, dostęp wyłącznie przez backend (connection pooler).
+- Testy: Vitest. Do dat i stref czasowych jedna biblioteka.
+- Hosting: Vercel, dwa projekty (katalogi główne `apps/web` i `apps/api`).
+- Przepływ frontendu: strony, komponenty, klient API.
+- Przepływ backendu: trasy, serwisy, API energii lub baza.
+- Zmienne: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` (API), `VITE_API_URL` (web).
+- Format błędu API: `{ "error": { "code": "...", "message": "..." } }`.
+
+## Katalog design/
+
+Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makiet nie kopiujemy, katalogu nie modyfikujemy. Gdy makieta jest sprzeczna z tym plikiem, obowiązuje ten plik. Docelowy interfejs powstanie w etapach frontendowych.
+
+## Dane energetyczne
+
+- `GET https://api.carbonintensity.org.uk/generation/{from}/{to}`, przedziały półgodzinne, UTC.
+- API może zwrócić przedział z poprzedniego dnia i nie zwrócić wszystkich oczekiwanych.
+- Dzień przypisujemy po `from` w strefie `Europe/London`. Doba może mieć 46, 48 lub 50 przedziałów.
+- Pobieramy z zapasem, braków nie uzupełniamy zerami, zwracamy `availableSlots` i `expectedSlots`.
+- Czysta energia: biomass + nuclear + hydro + wind + solar.
+- Miks: średnie udziały źródeł i udział czystej energii dla dziś, jutra i pojutrza.
+- Najlepsze okno: czas 1-6 pełnych godzin, dane z jutra i pojutrza, 2 x liczba godzin kolejnych w czasie przedziałów, może przejść przez północ. Przy remisie wybieramy wcześniejsze. Wynik: początek, koniec, średni udział czystej energii.
+
+## Rezerwacje i konta
+
+- Jedna stacja (London, King's Cross), stanowiska A, B, C, D, zapisane skryptem w bazie.
+- Rezerwacja: 1-6 pełnych godzin, start o :00 lub :30, nie w przeszłości (sprawdza backend).
+- Nakładanie na tym samym stanowisku blokuje baza (exclusion constraint). Błąd `23P01` zamieniamy na `409`. Terminy stykające się są dozwolone.
+- Konto: nazwa użytkownika (unikalna bez względu na wielkość liter) i hasło. Hash `bcrypt`, po logowaniu token `JWT`.
+- `userId` zawsze z tokenu. Próba anulowania cudzej rezerwacji daje `404`.
+- Bez resetu hasła, e-maili i limitu prób logowania (ograniczenia wersji demo, do opisania w README).
+
+## API
+
+| Endpoint | Token | Kody |
+|---|---|---|
+| `GET /api/health` | nie | 200 |
+| `POST /api/auth/register` | nie | 201, 400, 409 |
+| `POST /api/auth/login` | nie | 200, 400, 401 |
+| `GET /api/energy-mix` | nie | 200, 502 |
+| `GET /api/charging-window?hours=3` | nie | 200, 400, 422, 502 |
+| `GET /api/chargers?from&to` (pole `available`, gdy podano zakres) | nie | 200, 400 |
+| `GET /api/chargers/:id/availability?from&to` (z tokenem oznacza własne) | opcjonalny | 200, 400, 401, 404 |
+| `GET /api/reservations` | tak | 200, 401 |
+| `POST /api/reservations` | tak | 201, 400, 401, 404, 409 |
+| `DELETE /api/reservations/:id` | tak | 204, 400, 401, 404 |
+
+## Interfejs
+
+- Styl jasny i spokojny: grafitowy tekst, głęboka zieleń, limonkowy akcent.
+- Zakładki: Kalendarz (główna), Miks energetyczny, Moje rezerwacje, logowanie.
+- Strona kalendarza od góry: karty 4 ładowarek (z informacją, czy wolna w najlepszym oknie), czas 1-6 h, karta najlepszego okna, kalendarz tygodniowy wybranej ładowarki.
+- Pola: wolne, "Zajęte", "Twoja rezerwacja". Najlepsze okno to zielona ramka.
+- Kalendarz obejmuje całą dobę, przewija się do okna, obsługuje start o :30 i okno przez północ. Strzałki przełączają tygodnie.
+- Poza dziś, jutrem i pojutrzem: "brak prognozy", rezerwacja nadal możliwa.
+- Dni miksu liczymy wg Londynu, godziny w kalendarzu pokazujemy w czasie użytkownika (z podpisem).
+- Kliknięcie terminu ustawia początek rezerwacji (z wyborem :00 lub :30), długość to wybrany czas ładowania. Otwiera się potwierdzenie. Gość najpierw się loguje.
+- Czytelne komunikaty błędów, np. o zajętym terminie.
+- Na telefonie widok jednego dnia.
+- Widok miksu: 3 dni, wskazany najczystszy.
