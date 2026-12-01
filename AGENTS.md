@@ -75,6 +75,9 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - `energy-mix` zwraca `{ days: [{ date, availableSlots, expectedSlots, cleanPercentage, sources: [{ fuel, percentage }] }] }`.
 - `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
 - `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
+- Rejestracja i logowanie zwracają `{ token, user: { id, username } }`.
+- Lista własnych rezerwacji zwraca `{ reservations: [{ id, chargerId, chargerName, startsAt, endsAt }] }`. Utworzenie zwraca `{ reservation: { id, chargerId, startsAt, endsAt } }`, a usunięcie zwraca `204` bez treści.
+- Dostępność stanowiska zwraca `{ reservations: [{ startsAt, endsAt, isOwn }] }`.
 
 ## Interfejs
 

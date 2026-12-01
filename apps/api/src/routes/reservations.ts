@@ -1,0 +1,47 @@
+import { Router } from 'express'
+import { DateTime } from 'luxon'
+import { z } from 'zod'
+import { ApiError } from '../errors.js'
+import { requireAuth } from '../middleware/auth.js'
+import { createReservation, deleteReservation, listReservations } from '../services/reservations.js'
+import { dateTime } from '../validation.js'
+
+export const reservationsRouter = Router()
+const idSchema = z.uuid()
+const reservationSchema = z.object({
+  chargerId: idSchema,
+  startsAt: dateTime.refine((value) => /T\d{2}:(00|30):00(?:\.0+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)),
+  hours: z.number().int().min(1).max(6),
+})
+
+reservationsRouter.use(requireAuth)
+
+reservationsRouter.get('/', async (_request, response) => {
+  const userId: string = response.locals.userId
+  response.json({ reservations: await listReservations(userId) })
+})
+
+reservationsRouter.post('/', async (request, response) => {
+  const body = reservationSchema.safeParse(request.body)
+  if (!body.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Podaj ładowarkę, start o :00 lub :30 i czas od 1 do 6 pełnych godzin.')
+  }
+  const start = DateTime.fromISO(body.data.startsAt)
+  if (!start.isValid || start.toMillis() < Date.now()) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Początek rezerwacji nie może być w przeszłości.')
+  }
+  const userId: string = response.locals.userId
+  const reservation = await createReservation(
+    userId, body.data.chargerId, start.toJSDate(), start.plus({ hours: body.data.hours }).toJSDate(),
+  )
+  response.status(201).json({ reservation })
+})
+
+reservationsRouter.delete('/:id', async (request, response) => {
+  const id = idSchema.safeParse(request.params.id)
+  if (!id.success) throw new ApiError(400, 'VALIDATION_ERROR', 'Podaj prawidłowe ID rezerwacji.')
+
+  const userId: string = response.locals.userId
+  await deleteReservation(id.data, userId)
+  response.status(204).end()
+})
