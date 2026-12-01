@@ -1,18 +1,23 @@
 import cors from 'cors'
 import express, { type ErrorRequestHandler } from 'express'
 import { ApiError } from './errors.js'
+import { authRouter } from './routes/auth.js'
 import { chargersRouter } from './routes/chargers.js'
 import { energyRouter } from './routes/energy.js'
+import { reservationsRouter } from './routes/reservations.js'
 
 const app = express()
 
 app.use(cors({ origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173' }))
+app.use(express.json())
 
 app.get('/api/health', (_request, response) => {
   response.json({ status: 'ok' })
 })
 
+app.use('/api/auth', authRouter)
 app.use('/api/chargers', chargersRouter)
+app.use('/api/reservations', reservationsRouter)
 app.use('/api', energyRouter)
 
 app.use((_request, response) => {
@@ -24,6 +29,11 @@ app.use((_request, response) => {
 const handleError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
   if (response.headersSent) {
     next(error)
+    return
+  }
+
+  if (error instanceof Error && 'type' in error && error.type === 'entity.parse.failed') {
+    response.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Nieprawidłowy JSON.' } })
     return
   }
 

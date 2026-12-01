@@ -1,14 +1,11 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { ApiError } from '../errors.js'
-import { listChargers } from '../services/chargers.js'
+import { optionalAuth } from '../middleware/auth.js'
+import { listChargerAvailability, listChargers } from '../services/chargers.js'
+import { rangeMessage, rangeSchema } from '../validation.js'
 
 export const chargersRouter = Router()
-
-const dateTime = z.iso.datetime({ offset: true })
-
-const rangeSchema = z.object({ from: dateTime, to: dateTime })
-  .refine(({ from, to }) => new Date(from).getTime() < new Date(to).getTime())
 
 chargersRouter.get('/', async (request, response) => {
   const { from, to } = request.query
@@ -19,9 +16,21 @@ chargersRouter.get('/', async (request, response) => {
 
   const range = rangeSchema.safeParse({ from, to })
   if (!range.success) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Podaj razem from i to w formacie ISO z sekundami. from musi poprzedzać to.')
+    throw new ApiError(400, 'VALIDATION_ERROR', rangeMessage)
   }
 
   const chargers = await listChargers(range.data)
   response.json({ chargers })
+})
+
+chargersRouter.get('/:id/availability', optionalAuth, async (request, response) => {
+  const id = z.uuid().safeParse(request.params.id)
+  if (!id.success) throw new ApiError(400, 'VALIDATION_ERROR', 'Podaj prawidłowe ID ładowarki.')
+
+  const range = rangeSchema.safeParse(request.query)
+  if (!range.success) throw new ApiError(400, 'VALIDATION_ERROR', rangeMessage)
+
+  const userId: string | undefined = response.locals.userId
+  const reservations = await listChargerAvailability(id.data, range.data, userId)
+  response.json({ reservations })
 })
