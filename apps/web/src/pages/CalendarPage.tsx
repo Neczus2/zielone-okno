@@ -76,7 +76,7 @@ export function CalendarPage() {
           setSelectedDay(undefined)
           setWeekOffset(offset)
         }}
-        chargerName={charger?.name} window={bestWindow.data}
+        chargerName={charger?.name} window={bestWindow.data} windowLoading={bestWindow.loading}
         reservations={availability.data?.reservations} loading={availability.loading || chargerList.loading}
         error={availability.error} retry={availability.retry} />
     </main>

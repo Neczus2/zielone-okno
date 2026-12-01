@@ -16,6 +16,7 @@ type Props = {
   onWeekChange: (week: number) => void
   chargerName?: string
   window?: ChargingWindow
+  windowLoading: boolean
   reservations?: Reservation[]
   loading: boolean
   error?: Error
@@ -23,21 +24,25 @@ type Props = {
 }
 
 export function WeekCalendar(props: Props) {
-  const { days, now, mobileDay, window, reservations } = props
+  const { days, now, mobileDay, window, windowLoading, reservations } = props
   const scroller = useRef<HTMLDivElement>(null)
   const row = (day: DateTime) => window && getSegment(window.start, window.end, day)?.startRow
   const firstWindowRow = days.map(row).find((value) => value !== undefined)
   const mobileWindowRow = row(days[mobileDay])
   const firstDay = days[0].toISODate()
   const windowStart = window?.start
+  const windowOverlapsReservation = window && reservations?.some((reservation) => (
+    Date.parse(reservation.startsAt) < Date.parse(window.end)
+    && Date.parse(reservation.endsAt) > Date.parse(window.start)
+  ))
 
   useEffect(() => {
     const container = scroller.current
-    if (!container) return
+    if (!container || windowLoading) return
     const mobile = matchMedia('(max-width: 719px)').matches
     const startRow = mobile ? mobileWindowRow : firstWindowRow
     container.scrollTop = (startRow === undefined ? 14 : Math.max(0, startRow - 2)) * rowHeight
-  }, [firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay])
+  }, [firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay, windowLoading])
 
   const forecastEnd = now.startOf('day').plus({ days: 3 })
   const lastDay = days[days.length - 1]
@@ -113,7 +118,7 @@ export function WeekCalendar(props: Props) {
                   {best && (
                     <div className="window-outline"
                       style={{ top: best.startRow * rowHeight, height: best.rowCount * rowHeight }}>
-                      Najczystsze okno
+                      <span className={windowOverlapsReservation ? 'sr-only' : undefined}>Najczystsze okno</span>
                     </div>
                   )}
                 </div>
@@ -124,7 +129,7 @@ export function WeekCalendar(props: Props) {
         {(props.loading || props.error || !reservations) && (
           <div className="calendar-overlay">
             <div className="feedback" role="status">
-              <p>{props.loading ? 'Sprawdzanie dostępności…' : props.error?.message ?? 'Wybierz stanowisko, aby sprawdzić dostępność.'}</p>
+              <p>{props.loading ? 'Sprawdzanie dostępności…' : props.error?.message ?? 'Nie można sprawdzić dostępności bez listy stanowisk.'}</p>
               {props.error && <button type="button" onClick={props.retry}>Spróbuj ponownie</button>}
             </div>
           </div>
