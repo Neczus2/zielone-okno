@@ -55,3 +55,15 @@ insert into public.chargers (name, location) values
 on conflict (name) do nothing;
 
 commit;
+
+-- na początku pliku
+-- Schemat i dane startowe. Skrypt można bezpiecznie uruchomić ponownie.
+
+-- nad "create schema if not exists extensions;"
+-- btree_gist pozwala łączyć "=" z nakładaniem zakresów w jednym indeksie GiST.
+
+-- nad "constraint reservations_no_overlap"
+  -- Zakres [) pozwala na stykające się terminy (10-11 i 11-12).
+
+-- nad pierwszym "alter table"
+-- RLS bez polityk blokuje publiczne API Supabase. Backend łączy się jako właściciel tabel.
