@@ -26,13 +26,15 @@ export async function fetchSlots(from: DateTime, to: DateTime): Promise<Slot[]> 
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
 
     return responseSchema.parse(await response.json()).data
+      .filter((slot) => slot.generationmix.length > 0)
       .map((slot) => ({
         ...slot,
         from: new Date(slot.from).toISOString(),
         to: new Date(slot.to).toISOString(),
       }))
       .sort((a, b) => a.from.localeCompare(b.from))
-  } catch {
+  } catch (error) {
+    console.error(error)
     throw new ApiError(502, 'ENERGY_API_ERROR', 'Nie udało się pobrać danych energetycznych.')
   }
 }

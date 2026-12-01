@@ -36,14 +36,11 @@ export function cleanShare(slot: Slot) {
 
 export function energyMix(slots: Slot[], now: DateTime) {
   return groupEnergyDays(slots, now).map(({ date, expectedSlots, slots }) => {
-    const sources = new Map<string, { total: number; count: number }>()
+    const sources = new Map<string, number>()
 
     for (const slot of slots) {
       for (const { fuel, perc } of slot.generationmix) {
-        const source = sources.get(fuel) ?? { total: 0, count: 0 }
-        source.total += perc
-        source.count++
-        sources.set(fuel, source)
+        sources.set(fuel, (sources.get(fuel) ?? 0) + perc)
       }
     }
 
@@ -55,9 +52,9 @@ export function energyMix(slots: Slot[], now: DateTime) {
       cleanPercentage: availableSlots
         ? slots.reduce((total, slot) => total + cleanShare(slot), 0) / availableSlots
         : null,
-      sources: Array.from(sources, ([fuel, { total, count }]) => ({
+      sources: Array.from(sources, ([fuel, total]) => ({
         fuel,
-        percentage: total / count,
+        percentage: total / availableSlots,
       })),
     }
   })

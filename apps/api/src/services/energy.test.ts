@@ -5,6 +5,14 @@ import { makeSlot } from './energyTestSlots.js'
 
 const now = DateTime.fromISO('2026-12-01T12:00Z')
 
+it('przypisuje poprzednią datę UTC do pierwszego dnia w Londynie', () => {
+  const [day] = energyMix(
+    [makeSlot('2026-10-24T23:00Z', 40)],
+    DateTime.fromISO('2026-10-25T12:00Z'),
+  )
+  expect(day).toMatchObject({ date: '2026-10-25', availableSlots: 1 })
+})
+
 it('pomija przedział z poprzedniego dnia', () => {
   const [day] = energyMix([makeSlot('2026-11-30T23:30Z', 100)], now)
   expect(day.availableSlots).toBe(0)

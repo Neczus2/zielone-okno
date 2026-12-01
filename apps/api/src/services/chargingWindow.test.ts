@@ -40,6 +40,20 @@ it('przy remisie wybiera wcześniejsze okno', () => {
   expect(findBestWindow(slots, 1)?.start).toBe(slots[0].from)
 })
 
+it('szuka czterech ciągłych przedziałów dla dwóch godzin', () => {
+  const slots = [
+    makeSlot('2026-12-02T00:00Z', 90),
+    makeSlot('2026-12-02T00:30Z', 90),
+    makeSlot('2026-12-02T01:30Z', 90),
+    makeSlot('2026-12-02T02:00Z', 90),
+    makeSlot('2026-12-02T02:30Z', 20),
+    makeSlot('2026-12-02T03:00Z', 20),
+  ]
+  expect(findBestWindow(slots, 2)).toEqual({
+    start: slots[2].from, end: slots[5].to, cleanPercentage: 55,
+  })
+})
+
 it('zwraca null, gdy przedziałów jest za mało', () => {
   expect(findBestWindow([makeSlot('2026-12-02T00:00Z', 30)], 1)).toBeNull()
 })
