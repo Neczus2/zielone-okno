@@ -21,7 +21,7 @@ Aplikacja dla kierowcy samochodu elektrycznego: miks energetyczny Wielkiej Bryta
 - `apps/api`: Node.js 24, Express 5, TypeScript, ESM, Zod, `pg`.
 - TypeScript 6.x. Nie używać 7.x (ryzyko błędów buildu na Vercel).
 - Baza: Supabase Postgres, dostęp wyłącznie przez backend (connection pooler).
-- Testy: Vitest. Do dat i stref czasowych jedna biblioteka.
+- Testy: Vitest. Daty i strefy czasowe: Luxon.
 - Hosting: Vercel, dwa projekty (katalogi główne `apps/web` i `apps/api`).
 - Przepływ frontendu: strony, komponenty, klient API.
 - Przepływ backendu: trasy, serwisy, API energii lub baza.
@@ -71,6 +71,10 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 | `GET /api/reservations` | tak | 200, 401 |
 | `POST /api/reservations` | tak | 201, 400, 401, 404, 409 |
 | `DELETE /api/reservations/:id` | tak | 204, 400, 401, 404 |
+
+- `energy-mix` zwraca `{ days: [{ date, availableSlots, expectedSlots, cleanPercentage, sources: [{ fuel, percentage }] }] }`.
+- `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
+- `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
 
 ## Interfejs
 

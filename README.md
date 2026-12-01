@@ -1,6 +1,13 @@
 # Zielone Okno
 
-Demo aplikacji do planowania ładowania samochodu elektrycznego. API udostępnia stan usługi i listę ładowarek.
+Demo aplikacji do planowania ładowania samochodu elektrycznego.
+
+## Endpointy
+
+- `GET /api/health` sprawdza stan usługi.
+- `GET /api/energy-mix` zwraca miks dla dziś, jutra i pojutrza według czasu londyńskiego.
+- `GET /api/charging-window?hours=3` wybiera ciągłe okno od 1 do 6 pełnych godzin o najwyższym średnim udziale czystej energii w prognozie na jutro i pojutrze. Przy braku pełnego okna zwraca `422`.
+- `GET /api/chargers` zwraca listę ładowarek. Po podaniu obu parametrów `from` i `to` w formacie ISO 8601 z sekundami i przesunięciem UTC zwraca także pole `available`.
 
 ## Baza danych
 
@@ -24,7 +31,7 @@ Skopiuj `apps/api/.env.example` do `apps/api/.env` i uzupełnij `DATABASE_URL`. 
 | `apps/api` | `CORS_ORIGIN` | `http://localhost:5173` |
 | `apps/web` | `VITE_API_URL` | `http://localhost:3000` |
 
-`npm run typecheck` sprawdza obie aplikacje. `npm run build` buduje frontend.
+`npm run typecheck` sprawdza obie aplikacje. `npm run build` buduje frontend. `npm test` uruchamia testy Vitest.
 
 ## Vercel
 
