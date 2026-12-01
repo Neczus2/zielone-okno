@@ -86,6 +86,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Strona kalendarza od góry: karty 4 ładowarek (z informacją, czy wolna w najlepszym oknie), czas 1-6 h, karta najlepszego okna, kalendarz tygodniowy wybranej ładowarki.
 - Pola: wolne, "Zajęte", "Twoja rezerwacja". Najlepsze okno to zielona ramka.
 - Kalendarz obejmuje całą dobę, przewija się do okna, obsługuje start o :30 i okno przez północ. Strzałki przełączają tygodnie.
+- Kalendarz zaczyna od dziś i pokazuje siedem kolejnych dni. Strzałki przesuwają widok o siedem dni, a „Dziś” przywraca pierwszy widok.
 - Poza dziś, jutrem i pojutrzem: "brak prognozy", rezerwacja nadal możliwa.
 - Dni miksu liczymy wg Londynu, godziny w kalendarzu pokazujemy w czasie użytkownika (z podpisem).
 - Kliknięcie terminu ustawia początek rezerwacji (z wyborem :00 lub :30), długość to wybrany czas ładowania. Otwiera się potwierdzenie. Gość najpierw się loguje.
