@@ -28,6 +28,12 @@ Aplikacja dla kierowcy samochodu elektrycznego: miks energetyczny Wielkiej Bryta
 - Zmienne: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` (API), `VITE_API_URL` (web).
 - Format błędu API: `{ "error": { "code": "...", "message": "..." } }`.
 
+## Baza danych
+
+- Schemat i dane startowe są w `apps/api/db/001_init.sql`. Skrypt `apps/api/db/check_constraints.sql` sprawdza ograniczenia i wycofuje dane testowe.
+- Tabele `users`, `chargers` i `reservations` mają włączone RLS bez polityk.
+- Backend łączy się przez Supabase transaction pooler (port 6543) z SSL weryfikowanym przez certyfikat CA. `DATABASE_URL` nie zawiera `sslmode`. Zapytania nie używają nazwanych prepared statements.
+
 ## Katalog design/
 
 Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makiet nie kopiujemy, katalogu nie modyfikujemy. Gdy makieta jest sprzeczna z tym plikiem, obowiązuje ten plik. Docelowy interfejs powstanie w etapach frontendowych.
