@@ -1,27 +1,19 @@
-import { useEffect, useState } from 'react'
-import { getHealth } from './api/client'
+import { useState } from 'react'
+import { Header, tabs, type Tab } from './components/Header'
+import { CalendarPage } from './pages/CalendarPage'
 
 export default function App() {
-  const [message, setMessage] = useState('Łączenie z API…')
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    getHealth(controller.signal)
-      .then(() => setMessage('API działa'))
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setMessage('Brak połączenia z API')
-        }
-      })
-
-    return () => controller.abort()
-  }, [])
+  const [active, setActive] = useState<Tab>('calendar')
 
   return (
-    <main>
-      <h1>Zielone Okno</h1>
-      <p role="status">{message}</p>
-    </main>
+    <>
+      <Header active={active} onChange={setActive} />
+      {active === 'calendar' ? <CalendarPage /> : (
+        <main className="shell placeholder">
+          <h1>{tabs[active]}</h1>
+          <p>Ta funkcja będzie dostępna wkrótce.</p>
+        </main>
+      )}
+    </>
   )
 }
