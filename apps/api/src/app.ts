@@ -1,6 +1,8 @@
 import cors from 'cors'
 import express, { type ErrorRequestHandler } from 'express'
+import { ApiError } from './errors.js'
 import { chargersRouter } from './routes/chargers.js'
+import { energyRouter } from './routes/energy.js'
 
 const app = express()
 
@@ -11,6 +13,7 @@ app.get('/api/health', (_request, response) => {
 })
 
 app.use('/api/chargers', chargersRouter)
+app.use('/api', energyRouter)
 
 app.use((_request, response) => {
   response.status(404).json({
@@ -19,13 +22,17 @@ app.use((_request, response) => {
 })
 
 const handleError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
-  console.error(error)
-
   if (response.headersSent) {
     next(error)
     return
   }
 
+  if (error instanceof ApiError) {
+    response.status(error.status).json({ error: { code: error.code, message: error.message } })
+    return
+  }
+
+  console.error(error)
   response.status(500).json({
     error: { code: 'INTERNAL_ERROR', message: 'Wystąpił błąd serwera.' },
   })

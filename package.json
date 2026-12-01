@@ -1,11 +1,14 @@
 {
   "name": "zielone-okno",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev:api": "npm run dev -w @zielone-okno/api",
     "dev:web": "npm run dev -w @zielone-okno/web",
     "typecheck": "npm run typecheck --workspaces",
-    "build": "npm run build -w @zielone-okno/web"
+    "build": "npm run build -w @zielone-okno/web",
+    "test": "npm run test --workspaces --if-present"
   }
 }
