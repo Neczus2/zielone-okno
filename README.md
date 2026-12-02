@@ -14,6 +14,8 @@ Demo aplikacji do planowania ładowania samochodu elektrycznego.
 
 Wersja demo nie obsługuje resetu hasła, wysyłania e-maili ani limitu prób logowania.
 
+Frontend przechowuje token sesji w localStorage, żeby zachować logowanie po odświeżeniu. To kompromis wersji demo. Kod JavaScript uruchomiony w tej samej domenie w wyniku XSS może odczytać token.
+
 ## Baza danych
 
 Utwórz projekt w Supabase. W SQL Editor uruchom na nowej bazie kolejno `apps/api/db/001_init.sql` i `apps/api/db/check_constraints.sql`. Pierwszy skrypt zakłada tabele i dodaje stanowiska A–D. Drugi sprawdza ograniczenia i wycofuje dane testowe.

@@ -56,6 +56,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Konto: nazwa użytkownika (unikalna bez względu na wielkość liter) i hasło. Hash `bcrypt`, po logowaniu token `JWT`.
 - `userId` zawsze z tokenu. Próba anulowania cudzej rezerwacji daje `404`.
 - Bez resetu hasła, e-maili i limitu prób logowania (ograniczenia wersji demo, do opisania w README).
+- Przechowywanie tokenu w localStorage to świadomy kompromis wersji demo ze względu na dostęp do tokenu przy XSS, opisany w README.
 
 ## API
 

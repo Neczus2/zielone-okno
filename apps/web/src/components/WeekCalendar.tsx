@@ -21,6 +21,7 @@ type Props = {
   loading: boolean
   error?: Error
   retry: () => void
+  onBook: (start: string) => void
 }
 
 export function WeekCalendar(props: Props) {
@@ -98,7 +99,16 @@ export function WeekCalendar(props: Props) {
               const best = window && getSegment(window.start, window.end, day)
               return (
                 <div className={`day-track ${index === mobileDay ? 'mobile-visible' : 'desktop-day'}`}
-                  key={day.toISODate()} role="group" aria-label={day.toFormat('cccc, d MMMM')}>
+                  key={day.toISODate()} role="group" aria-label={day.toFormat('cccc, d MMMM')}
+                  onClick={(event) => {
+                    if (!reservations || !(event.target instanceof Element) || event.target.closest('.reservation')) return
+                    const row = Math.floor((event.clientY - event.currentTarget.getBoundingClientRect().top) / rowHeight)
+                    if (row < 0 || row >= rows.length) return
+                    const start = day.set({ hour: Math.floor(row / 2), minute: row % 2 * 30 })
+                    if (start.hour !== Math.floor(row / 2) || start.toMillis() < Date.now()) return
+                    const iso = start.toISO()
+                    if (iso) props.onBook(iso)
+                  }}>
                   <div className="day-lines" aria-hidden="true">
                     {rows.map((index) => <div key={index} />)}
                   </div>

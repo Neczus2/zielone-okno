@@ -1,4 +1,4 @@
-import type { Charger, ChargingWindow, Range, Reservation } from './types'
+import type { Charger, ChargingWindow, Credentials, EnergyDay, Range, Reservation, SavedReservation, Session } from './types'
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
@@ -13,17 +13,30 @@ export class ApiError extends Error {
   }
 }
 
-async function get<T>(path: string, signal: AbortSignal, params?: Record<string, string>): Promise<T> {
+type RequestOptions = {
+  signal?: AbortSignal
+  params?: Record<string, string>
+  method?: 'POST' | 'DELETE'
+  token?: string
+  body?: Credentials | { chargerId: string; startsAt: string; hours: number }
+}
+
+async function request<T>(path: string, { signal, params, method, token, body }: RequestOptions): Promise<T> {
   const url = new URL(path, apiUrl)
   if (params) url.search = new URLSearchParams(params).toString()
+  const headers = new Headers()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (body) headers.set('Content-Type', 'application/json')
 
   let response: Response
   try {
-    response = await fetch(url, { signal })
+    response = await fetch(url, { signal, method, headers, body: body && JSON.stringify(body) })
   } catch (error) {
-    if (signal.aborted) throw error
+    if (signal?.aborted) throw error
     throw new Error('Nie udało się połączyć z API. Sprawdź połączenie z internetem.')
   }
+
+  if (response.status === 204) return undefined as T
 
   if (!response.ok) {
     const body = await response.json().catch(() => null) as {
@@ -41,15 +54,41 @@ async function get<T>(path: string, signal: AbortSignal, params?: Record<string,
 }
 
 export function getChargers(signal: AbortSignal, range?: Range) {
-  return get<{ chargers: Charger[] }>('/api/chargers', signal, range)
+  return request<{ chargers: Charger[] }>('/api/chargers', { signal, params: range })
 }
 
 export function getChargingWindow(hours: number, signal: AbortSignal) {
-  return get<ChargingWindow>('/api/charging-window', signal, { hours: String(hours) })
+  return request<ChargingWindow>('/api/charging-window', { signal, params: { hours: String(hours) } })
 }
 
-export function getAvailability(chargerId: string, range: Range, signal: AbortSignal) {
-  return get<{ reservations: Reservation[] }>(
-    `/api/chargers/${encodeURIComponent(chargerId)}/availability`, signal, range,
+export function getAvailability(chargerId: string, range: Range, signal: AbortSignal, token?: string) {
+  return request<{ reservations: Reservation[] }>(
+    `/api/chargers/${encodeURIComponent(chargerId)}/availability`, { signal, params: range, token },
   )
+}
+
+export function login(body: Credentials) {
+  return request<Session>('/api/auth/login', { method: 'POST', body })
+}
+
+export function register(body: Credentials) {
+  return request<Session>('/api/auth/register', { method: 'POST', body })
+}
+
+export function getEnergyMix(signal: AbortSignal) {
+  return request<{ days: EnergyDay[] }>('/api/energy-mix', { signal })
+}
+
+export function getReservations(token: string, signal: AbortSignal) {
+  return request<{ reservations: SavedReservation[] }>('/api/reservations', { signal, token })
+}
+
+export function createReservation(token: string, body: { chargerId: string; startsAt: string; hours: number }) {
+  return request<{ reservation: Omit<SavedReservation, 'chargerName'> }>('/api/reservations', {
+    method: 'POST', token, body,
+  })
+}
+
+export function deleteReservation(token: string, id: string) {
+  return request<void>(`/api/reservations/${encodeURIComponent(id)}`, { method: 'DELETE', token })
 }

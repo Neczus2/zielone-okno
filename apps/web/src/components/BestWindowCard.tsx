@@ -2,9 +2,12 @@ import { DateTime } from 'luxon'
 import { ApiError } from '../api/client'
 import type { ChargingWindow } from '../api/types'
 
-type Props = { data?: ChargingWindow; error?: Error; loading: boolean; retry: () => void }
+type Props = {
+  data?: ChargingWindow; error?: Error; loading: boolean; retry: () => void
+  onBook: (start: string) => void; canBook: boolean
+}
 
-export function BestWindowCard({ data, error, loading, retry }: Props) {
+export function BestWindowCard({ data, error, loading, retry, onBook, canBook }: Props) {
   const start = data && DateTime.fromISO(data.start).setLocale('pl')
   const end = data && DateTime.fromISO(data.end).setLocale('pl')
 
@@ -42,6 +45,8 @@ export function BestWindowCard({ data, error, loading, retry }: Props) {
           {data.availableSlots < data.expectedSlots && (
             <p className="forecast-note">Prognoza niepełna: dostępne {data.availableSlots} z {data.expectedSlots} przedziałów</p>
           )}
+          <button className="book-window" type="button" disabled={!canBook || start.toMillis() < Date.now()}
+            onClick={() => onBook(data.start)}>Zarezerwuj to okno</button>
         </>
       )}
     </section>

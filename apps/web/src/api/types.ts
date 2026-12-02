@@ -17,3 +17,17 @@ export type ChargingWindow = {
 }
 
 export type Reservation = { startsAt: string; endsAt: string; isOwn: boolean }
+
+export type Session = { token: string; user: { id: string; username: string } }
+export type Credentials = { username: string; password: string }
+export type Booking = { chargerId: string; chargerName: string; startsAt: string; hours: number }
+export type SavedReservation = {
+  id: string; chargerId: string; chargerName: string; startsAt: string; endsAt: string
+}
+export type EnergyDay = {
+  date: string
+  availableSlots: number
+  expectedSlots: number
+  cleanPercentage: number | null
+  sources: { fuel: string; percentage: number }[]
+}
