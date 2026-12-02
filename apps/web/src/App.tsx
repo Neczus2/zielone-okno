@@ -3,6 +3,7 @@ import type { Booking, Session } from './api/types'
 import { clearSession, readSession, saveSession } from './auth/session'
 import { Header, type Tab } from './components/Header'
 import { CalendarPage } from './pages/CalendarPage'
+import { AnalyticsPage } from './pages/AnalyticsPage'
 import { EnergyPage } from './pages/EnergyPage'
 import { LoginPage } from './pages/LoginPage'
 import { ReservationsPage } from './pages/ReservationsPage'
@@ -61,6 +62,9 @@ export default function App() {
       )}
       {active === 'login' && <LoginPage message={loginMessage} onSuccess={signedIn} />}
       {active === 'energy' && <EnergyPage />}
+      {active === 'analytics' && (
+        <AnalyticsPage token={session?.token} onExpired={expireSession} onLogin={() => changeTab('login')} />
+      )}
       {active === 'reservations' && (
         <ReservationsPage token={session?.token} onExpired={expireSession}
           onLogin={() => changeTab('login')} onCalendar={() => changeTab('calendar')} />

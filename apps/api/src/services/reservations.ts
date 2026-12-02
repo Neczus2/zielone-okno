@@ -1,5 +1,8 @@
+import { DateTime } from 'luxon'
 import { pool } from '../db/pool.js'
 import { ApiError } from '../errors.js'
+import { findBestWindow } from './chargingWindow.js'
+import { fetchForecast, groupEnergyDays, londonDayStart } from './energy.js'
 
 type Reservation = { id: string; chargerId: string; startsAt: Date; endsAt: Date }
 
@@ -16,12 +19,28 @@ export async function listReservations(userId: string) {
 }
 
 export async function createReservation(userId: string, chargerId: string, startsAt: Date, endsAt: Date) {
+  let cleanPercentage: number | null = null
+  const now = DateTime.now()
+  const horizon = londonDayStart(now).plus({ days: 3 }).toMillis()
+  if (endsAt.getTime() <= horizon) {
+    try {
+      const start = startsAt.toISOString()
+      const end = endsAt.toISOString()
+      const slots = groupEnergyDays(await fetchForecast(now), now).flatMap((day) => day.slots)
+        .filter((slot) => slot.from >= start && slot.to <= end)
+      const window = findBestWindow(slots, (endsAt.getTime() - startsAt.getTime()) / 3600000)
+      if (window?.start === start && window.end === end) cleanPercentage = window.cleanPercentage
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 502)) throw error
+    }
+  }
+
   try {
     const { rows } = await pool.query<Reservation>(`
-      insert into public.reservations (charger_id, user_id, starts_at, ends_at)
-      values ($1, $2, $3, $4)
+      insert into public.reservations (charger_id, user_id, starts_at, ends_at, clean_percentage)
+      values ($1, $2, $3, $4, $5)
       returning id, charger_id as "chargerId", starts_at as "startsAt", ends_at as "endsAt"
-    `, [chargerId, userId, startsAt, endsAt])
+    `, [chargerId, userId, startsAt, endsAt, cleanPercentage])
     return rows[0]
   } catch (error) {
     if (error instanceof Error && 'code' in error) {

@@ -4,6 +4,7 @@ export const tabs = {
   calendar: 'Kalendarz',
   energy: 'Miks energetyczny',
   reservations: 'Moje rezerwacje',
+  analytics: 'Analityka',
   login: 'Zaloguj się',
 }
 
@@ -31,7 +32,7 @@ export function Header({ active, onChange, username, onLogout }: {
           <span>Stacja King's Cross, Londyn</span>
         </div>
         <nav aria-label="Widoki aplikacji">
-          {(['calendar', 'energy', 'reservations'] as const).map((tab) => (
+          {(['calendar', 'energy', 'reservations', 'analytics'] as const).map((tab) => (
             <button key={tab} type="button" aria-current={active === tab ? 'page' : undefined}
               onClick={() => onChange(tab)}>{tabs[tab]}</button>
           ))}

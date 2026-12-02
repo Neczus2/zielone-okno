@@ -38,3 +38,12 @@ export type EnergyDay = {
   cleanPercentage: number | null
   sources: { fuel: string; percentage: number }[]
 }
+
+export type Analytics = {
+  period: { from: string; to: string; zone: string }
+  mine: { count: number; hours: number; cleanPercentage: number | null; cleanCount: number }
+  station: {
+    chargers: { chargerName: string; count: number; hours: number }[]
+    hourly: { hour: number; hours: number }[]
+  }
+}

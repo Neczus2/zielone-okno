@@ -1,10 +1,13 @@
 import cors from 'cors'
 import express, { type ErrorRequestHandler } from 'express'
+import { DateTime } from 'luxon'
 import { ApiError } from './errors.js'
+import { requireAuth } from './middleware/auth.js'
 import { authRouter } from './routes/auth.js'
 import { chargersRouter } from './routes/chargers.js'
 import { energyRouter } from './routes/energy.js'
 import { reservationsRouter } from './routes/reservations.js'
+import { getAnalytics } from './services/analytics.js'
 
 const app = express()
 
@@ -18,6 +21,10 @@ app.get('/api/health', (_request, response) => {
 app.use('/api/auth', authRouter)
 app.use('/api/chargers', chargersRouter)
 app.use('/api/reservations', reservationsRouter)
+app.get('/api/analytics', requireAuth, async (_request, response) => {
+  const userId: string = response.locals.userId
+  response.json(await getAnalytics(userId, DateTime.now()))
+})
 app.use('/api', energyRouter)
 
 app.use((_request, response) => {

@@ -22,6 +22,8 @@ Utwórz projekt w Supabase. W SQL Editor uruchom na nowej bazie kolejno `apps/ap
 
 W ustawieniach połączenia Supabase wybierz **Transaction pooler** (port 6543). Backend weryfikuje SSL certyfikatem CA. Usuń z adresu parametr `sslmode`, jeśli Supabase go dodał.
 
+Przed wdrożeniem analityki uruchom w SQL Editor `apps/api/db/002_reservation_clean_share.sql`. Skrypt można uruchomić ponownie. Istniejące rezerwacje zachowają pusty udział czystej energii.
+
 ## Uruchomienie lokalne
 
 Potrzebujesz Node.js 24 i npm. W katalogu głównym uruchom:

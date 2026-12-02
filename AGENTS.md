@@ -33,6 +33,7 @@ Aplikacja dla kierowcy samochodu elektrycznego: miks energetyczny Wielkiej Bryta
 
 - Schemat i dane startowe są w `apps/api/db/001_init.sql`. Skrypt `apps/api/db/check_constraints.sql` sprawdza ograniczenia i wycofuje dane testowe.
 - Tabele `users`, `chargers` i `reservations` mają włączone RLS bez polityk.
+- Migracja `apps/api/db/002_reservation_clean_share.sql` dodaje udział czystej energii z chwili rezerwacji. Dane historyczne i niepełne prognozy pozostają bez wartości.
 - Backend łączy się przez Supabase transaction pooler (port 6543) z SSL weryfikowanym przez certyfikat CA. `DATABASE_URL` nie zawiera `sslmode`. Zapytania nie używają nazwanych prepared statements.
 
 ## Katalog design/
@@ -70,6 +71,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 | `GET /api/charging-window?hours=3` | nie | 200, 400, 422, 502 |
 | `GET /api/charging-plan?hours&from&to` | nie | 200, 400, 502 |
 | `GET /api/forecast` | nie | 200, 502 |
+| `GET /api/analytics` | tak | 200, 401 |
 | `GET /api/chargers?from&to` (pole `available`, gdy podano zakres) | nie | 200, 400 |
 | `GET /api/chargers/:id/availability?from&to` (z tokenem oznacza własne) | opcjonalny | 200, 400, 401, 404 |
 | `GET /api/reservations` | tak | 200, 401 |
@@ -80,6 +82,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
 - `charging-plan` szuka wolnego okna w zakresie do 24 godzin i zwraca `{ plan, reason, forecastUntil }`. Pełną 25-godzinną dobę frontend sprawdza w dwóch nakładających się zakresach.
 - `forecast` zwraca `{ slots: [{ start, end, cleanPercentage }] }` dla trzech dni londyńskich.
+- `analytics` zwraca `{ period, mine, station }` dla rezerwacji zaczynających się w okresie od 30 dni wstecz do 30 dni naprzód. Statystyki stacji są zbiorcze, a godziny doby liczone w Londynie.
 - `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
 - Rejestracja i logowanie zwracają `{ token, user: { id, username } }`.
 - Lista własnych rezerwacji zwraca `{ reservations: [{ id, chargerId, chargerName, startsAt, endsAt }] }`. Utworzenie zwraca `{ reservation: { id, chargerId, startsAt, endsAt } }`, a usunięcie zwraca `204` bez treści.
