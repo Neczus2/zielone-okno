@@ -31,6 +31,7 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
     setError('')
     try {
       await deleteReservation(token, id)
+      setNotice('Rezerwację anulowano.')
       setConfirmId(undefined)
       reservations.retry()
     } catch (error) {
@@ -78,7 +79,7 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
         if (!group.length) return null
         return (
           <section className="reservation-group" key={String(ended)}>
-            <h2>{ended ? 'Zakończone' : 'Nadchodzące'}</h2>
+            <h2>{ended ? 'Zakończone' : 'Trwające i nadchodzące'}</h2>
             <ul className="reservation-list">
               {group.map(({ id, chargerName, startsAt, endsAt }) => {
                 const start = DateTime.fromISO(startsAt).setLocale('pl')

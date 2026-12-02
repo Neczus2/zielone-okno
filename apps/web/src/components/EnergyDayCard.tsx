@@ -19,7 +19,7 @@ export function EnergyDayCard({ day, label, best }: { day: EnergyDay; label: str
   const date = DateTime.fromISO(day.date, { zone: 'Europe/London', locale: 'pl' })
   const sources = day.sources.map((source) => ({
     ...source, ...fuels.get(source.fuel),
-  }))
+  })).sort((a, b) => b.percentage - a.percentage)
 
   return (
     <article className={`energy-day ${best ? 'cleanest-day' : ''}`}>
@@ -45,7 +45,7 @@ export function EnergyDayCard({ day, label, best }: { day: EnergyDay; label: str
           </ul>
         </>
       )}
-      {day.availableSlots < day.expectedSlots && (
+      {day.cleanPercentage !== null && day.availableSlots < day.expectedSlots && (
         <p className="muted">Prognoza niepełna: dostępne {day.availableSlots} z {day.expectedSlots} przedziałów</p>
       )}
     </article>
