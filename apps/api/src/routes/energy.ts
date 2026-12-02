@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import { z } from 'zod'
 import { ApiError } from '../errors.js'
 import { findBestWindow } from '../services/chargingWindow.js'
-import { energyMix, fetchForecast, groupEnergyDays } from '../services/energy.js'
+import { cleanShare, energyMix, fetchForecast, groupEnergyDays } from '../services/energy.js'
 import { chooseChargingPlan } from '../services/chargingPlan.js'
 import { listPlanChargers } from '../services/chargers.js'
 import { rangeSchema } from '../validation.js'
@@ -78,4 +78,12 @@ energyRouter.get('/charging-plan', async (request, response) => {
     reason,
     forecastUntil: slots.at(-1)?.to ?? null,
   })
+})
+
+energyRouter.get('/forecast', async (_request, response) => {
+  const now = DateTime.now()
+  const days = groupEnergyDays(await fetchForecast(now), now)
+  response.json({ slots: days.flatMap((day) => day.slots.map((slot) => ({
+    start: slot.from, end: slot.to, cleanPercentage: roundPercentage(cleanShare(slot)),
+  }))) })
 })

@@ -1,4 +1,4 @@
-import type { Charger, ChargingPlan, ChargingWindow, Credentials, EnergyDay, Range, Reservation, SavedReservation, Session } from './types'
+import type { Charger, ChargingPlan, ChargingWindow, Credentials, EnergyDay, ForecastSlot, Range, Reservation, SavedReservation, Session } from './types'
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
@@ -102,6 +102,10 @@ export function register(body: Credentials) {
 
 export function getEnergyMix(signal: AbortSignal) {
   return request<{ days: EnergyDay[] }>('/api/energy-mix', { signal })
+}
+
+export function getForecast(signal: AbortSignal) {
+  return request<{ slots: ForecastSlot[] }>('/api/forecast', { signal })
 }
 
 export function getReservations(token: string, signal: AbortSignal) {

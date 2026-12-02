@@ -1,4 +1,5 @@
 export type Range = { from: string; to: string }
+export type ForecastSlot = { start: string; end: string; cleanPercentage: number }
 
 export type ChargingPlan = {
   plan: { chargerId: string; chargerName: string; start: string; end: string; cleanPercentage: number } | null

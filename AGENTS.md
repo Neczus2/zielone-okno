@@ -69,6 +69,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 | `GET /api/energy-mix` | nie | 200, 502 |
 | `GET /api/charging-window?hours=3` | nie | 200, 400, 422, 502 |
 | `GET /api/charging-plan?hours&from&to` | nie | 200, 400, 502 |
+| `GET /api/forecast` | nie | 200, 502 |
 | `GET /api/chargers?from&to` (pole `available`, gdy podano zakres) | nie | 200, 400 |
 | `GET /api/chargers/:id/availability?from&to` (z tokenem oznacza własne) | opcjonalny | 200, 400, 401, 404 |
 | `GET /api/reservations` | tak | 200, 401 |
@@ -78,6 +79,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - `energy-mix` zwraca `{ days: [{ date, availableSlots, expectedSlots, cleanPercentage, sources: [{ fuel, percentage }] }] }`.
 - `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
 - `charging-plan` szuka wolnego okna w zakresie do 24 godzin i zwraca `{ plan, reason, forecastUntil }`. Pełną 25-godzinną dobę frontend sprawdza w dwóch nakładających się zakresach.
+- `forecast` zwraca `{ slots: [{ start, end, cleanPercentage }] }` dla trzech dni londyńskich.
 - `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
 - Rejestracja i logowanie zwracają `{ token, user: { id, username } }`.
 - Lista własnych rezerwacji zwraca `{ reservations: [{ id, chargerId, chargerName, startsAt, endsAt }] }`. Utworzenie zwraca `{ reservation: { id, chargerId, startsAt, endsAt } }`, a usunięcie zwraca `204` bez treści.
@@ -87,7 +89,8 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 
 - Styl jasny i spokojny: grafitowy tekst, głęboka zieleń, limonkowy akcent.
 - Zakładki: Kalendarz (główna), Miks energetyczny, Moje rezerwacje, logowanie.
-- Strona kalendarza od góry: karty 4 ładowarek (z informacją, czy wolna w najlepszym oknie), czas 1-6 h, karta najlepszego okna, kalendarz tygodniowy wybranej ładowarki.
+- Kalendarz domyślnie pokazuje jeden dzień na wszystkich stanowiskach. Tryb tygodniowy ma osobny wybór stanowiska i informację o dostępności w najczystszym oknie.
+- Pasek prognozy jest osobny od bloków rezerwacji i pokazuje udział czystej energii w półgodzinnych przedziałach.
 - Pola: wolne, "Zajęte", "Twoja rezerwacja". Najlepsze okno to zielona ramka.
 - Kalendarz obejmuje całą dobę, przewija się do okna, obsługuje start o :30 i okno przez północ. Strzałki przełączają tygodnie.
 - Kalendarz zaczyna od dziś i pokazuje siedem kolejnych dni. Strzałki przesuwają widok o siedem dni, a „Dziś” przywraca pierwszy widok.
@@ -95,7 +98,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Dni miksu liczymy wg Londynu, godziny w kalendarzu pokazujemy w czasie użytkownika (z podpisem).
 - Kliknięcie terminu ustawia początek rezerwacji (z wyborem :00 lub :30), długość to wybrany czas ładowania. Otwiera się potwierdzenie. Gość najpierw się loguje.
 - Czytelne komunikaty błędów, np. o zajętym terminie.
-- Na telefonie widok jednego dnia.
+- Na telefonie widok tygodniowy pokazuje jeden wybrany dzień, a dzienny wszystkie cztery stanowiska.
 - Widok miksu: 3 dni, wskazany najczystszy.
 - Kolory interfejsu pochodzą ze zmiennych CSS. Przełącznik w nagłówku zapamiętuje motyw, a domyślnie działa wybór systemowy.
 - „Moje rezerwacje” pozwalają pobrać trwające i nadchodzące terminy w pliku .ics.

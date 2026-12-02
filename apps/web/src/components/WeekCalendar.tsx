@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { DateTime } from 'luxon'
-import type { ChargingWindow, Reservation } from '../api/types'
+import type { Charger, ForecastSlot, Reservation } from '../api/types'
 import { getSegment } from '../calendar/segments'
+import { PurityStrip, purityBands } from './PurityStrip'
 
 const rowHeight = 24
 const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0') + ':00')
@@ -15,56 +16,59 @@ type Props = {
   weekOffset: number
   onWeekChange: (week: number) => void
   chargerName?: string
-  window?: ChargingWindow
+  window?: { start: string; end: string; chargerId?: string }
+  forecast: ForecastSlot[]
+  dayChargers?: Charger[]
+  dayReservations?: Record<string, Reservation[]>
   windowLoading: boolean
   reservations?: Reservation[]
   loading: boolean
   error?: Error
   retry: () => void
-  onBook: (start: string) => void
+  onBook: (start: string, chargerId?: string) => void
 }
 
 export function WeekCalendar(props: Props) {
   const { days, now, mobileDay, window, windowLoading, reservations } = props
+  const dayMode = props.dayChargers !== undefined
+  const columns = props.dayChargers
+    ? props.dayChargers.map((charger) => ({ day: days[0], charger }))
+    : days.map((day) => ({ day, charger: undefined }))
   const scroller = useRef<HTMLDivElement>(null)
   const row = (day: DateTime) => window && getSegment(window.start, window.end, day)?.startRow
   const firstWindowRow = days.map(row).find((value) => value !== undefined)
   const mobileWindowRow = row(days[mobileDay])
   const firstDay = days[0].toISODate()
   const windowStart = window?.start
-  const windowOverlapsReservation = window && reservations?.some((reservation) => (
-    Date.parse(reservation.startsAt) < Date.parse(window.end)
-    && Date.parse(reservation.endsAt) > Date.parse(window.start)
-  ))
 
   useEffect(() => {
     const container = scroller.current
     if (!container || windowLoading) return
-    const mobile = matchMedia('(max-width: 719px)').matches
+    const mobile = !dayMode && matchMedia('(max-width: 719px)').matches
     const startRow = mobile ? mobileWindowRow : firstWindowRow
     container.scrollTop = (startRow === undefined ? 14 : Math.max(0, startRow - 2)) * rowHeight
-  }, [firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay, windowLoading])
+  }, [dayMode, firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay, windowLoading])
 
   const forecastEnd = now.startOf('day').plus({ days: 3 })
   const lastDay = days[days.length - 1]
 
   return (
-    <section className="calendar" aria-labelledby="calendar-title">
+    <section className={`calendar ${dayMode ? 'calendar-day' : ''}`} aria-labelledby="calendar-title">
       <div className="calendar-toolbar">
         <div>
-          <h2 id="calendar-title">Kalendarz{props.chargerName && ` · stanowisko ${props.chargerName}`}</h2>
+          <h2 id="calendar-title">{dayMode ? 'Kalendarz stanowisk' : 'Kalendarz'}{props.chargerName && ` · stanowisko ${props.chargerName}`}</h2>
           <p className="muted">Czas lokalny ({now.zoneName})</p>
         </div>
-        <div className="week-controls" aria-label="Wybór tygodnia" role="group">
-          <button type="button" aria-label="Poprzednie siedem dni" disabled={props.weekOffset === 0}
+        <div className="week-controls" aria-label={dayMode ? 'Wybór dnia' : 'Wybór tygodnia'} role="group">
+          <button type="button" aria-label={dayMode ? 'Poprzedni dzień' : 'Poprzednie siedem dni'} disabled={props.weekOffset === 0}
             onClick={() => props.onWeekChange(props.weekOffset - 1)}>‹</button>
           <button type="button" onClick={() => props.onWeekChange(0)}>Dziś</button>
-          <button type="button" aria-label="Następne siedem dni"
+          <button type="button" aria-label={dayMode ? 'Następny dzień' : 'Następne siedem dni'}
             onClick={() => props.onWeekChange(props.weekOffset + 1)}>›</button>
         </div>
       </div>
       <div className="calendar-summary">
-        <p>{days[0].toFormat('d LLL')} – {lastDay.toFormat('d LLL yyyy')}</p>
+        <p>{dayMode ? days[0].toFormat('cccc, d MMMM yyyy') : `${days[0].toFormat('d LLL')} – ${lastDay.toFormat('d LLL yyyy')}`}</p>
         <ul className="legend" aria-label="Legenda">
           <li><span className="key-free" />Wolne</li>
           <li><span className="key-busy" />Zajęte</li>
@@ -72,22 +76,26 @@ export function WeekCalendar(props: Props) {
           <li><span className="key-window" />Najczystsze okno</li>
         </ul>
       </div>
-      <div className="day-picker" role="group" aria-label="Dzień kalendarza">
+      <ul className="legend purity-legend" aria-label="Czysta energia">
+        {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
+        <li><span className="purity-missing" />Brak prognozy</li>
+      </ul>
+      {!dayMode && <div className="day-picker" role="group" aria-label="Dzień kalendarza">
         {days.map((day, index) => (
           <button type="button" key={day.toISODate()} aria-pressed={mobileDay === index}
             aria-label={day.toFormat('cccc, d MMMM')} onClick={() => props.onDayChange(index)}>
             <span>{day.toFormat('ccc')}</span><strong>{day.day}</strong>
           </button>
         ))}
-      </div>
+      </div>}
       <div className="calendar-frame">
         <div className="calendar-scroll" ref={scroller} tabIndex={0} aria-label="Godziny w kalendarzu">
           <div className="calendar-grid calendar-days">
             <div className="time-heading">Godz.</div>
-            {days.map((day, index) => (
-              <div className={index === mobileDay ? 'mobile-visible' : 'desktop-day'} key={day.toISODate()}>
-                <strong>{day.toFormat('ccc, d LLL')}</strong>
-                {day >= forecastEnd && <small>brak prognozy</small>}
+            {columns.map(({ day, charger }, index) => (
+              <div className={dayMode || index === mobileDay ? 'mobile-visible' : 'desktop-day'} key={charger?.id ?? day.toISODate()}>
+                <strong>{charger?.name ?? day.toFormat('ccc, d LLL')}</strong>
+                {!dayMode && day >= forecastEnd && <small>brak prognozy</small>}
               </div>
             ))}
           </div>
@@ -95,19 +103,26 @@ export function WeekCalendar(props: Props) {
             <div className="time-scale" aria-hidden="true">
               {hours.map((hour) => <div key={hour}>{hour}</div>)}
             </div>
-            {days.map((day, index) => {
-              const best = window && getSegment(window.start, window.end, day)
+            {dayMode && <PurityStrip key={firstDay} day={days[0]} slots={props.forecast} />}
+            {columns.map(({ day, charger }, index) => {
+              const busy = charger ? props.dayReservations?.[charger.id] : reservations
+              const hasWindow = window && (window.chargerId ? window.chargerId === charger?.id || !dayMode
+                : !dayMode || charger?.available)
+              const best = hasWindow && getSegment(window.start, window.end, day)
+              const overlap = window && busy?.some((reservation) =>
+                Date.parse(reservation.startsAt) < Date.parse(window.end)
+                  && Date.parse(reservation.endsAt) > Date.parse(window.start))
               return (
-                <div className={`day-track ${index === mobileDay ? 'mobile-visible' : 'desktop-day'}`}
-                  key={day.toISODate()} role="group" aria-label={day.toFormat('cccc, d MMMM')}
+                <div className={`day-track ${dayMode || index === mobileDay ? 'mobile-visible' : 'desktop-day'}`}
+                  key={charger?.id ?? day.toISODate()} role="group" aria-label={charger ? `Stanowisko ${charger.name}` : day.toFormat('cccc, d MMMM')}
                   onClick={(event) => {
-                    if (!reservations || !(event.target instanceof Element) || event.target.closest('.reservation')) return
+                    if (!busy || !(event.target instanceof Element) || event.target.closest('.reservation, .purity-strip')) return
                     const row = Math.floor((event.clientY - event.currentTarget.getBoundingClientRect().top) / rowHeight)
                     if (row < 0 || row >= rows.length) return
                     const start = day.set({ hour: Math.floor(row / 2), minute: row % 2 * 30 })
                     if (start.hour !== Math.floor(row / 2) || start.toMillis() < Date.now()) return
                     const iso = start.toISO()
-                    if (iso) props.onBook(iso)
+                    if (iso) props.onBook(iso, charger?.id)
                   }}>
                   <div className="day-lines" aria-hidden="true">
                     {rows.map((index) => <div key={index} />)}
@@ -115,28 +130,34 @@ export function WeekCalendar(props: Props) {
                   {day.hasSame(now, 'day') && (
                     <div className="past-time" style={{ height: (now.hour * 2 + now.minute / 30) * rowHeight }} />
                   )}
-                  {reservations?.map((reservation) => {
+                  {busy?.map((reservation) => {
                     const segment = getSegment(reservation.startsAt, reservation.endsAt, day)
                     return segment && (
                       <div className={`reservation ${reservation.isOwn ? 'own' : ''}`}
                         key={`${reservation.startsAt}/${reservation.endsAt}`}
                         style={{ top: segment.startRow * rowHeight, height: segment.rowCount * rowHeight }}>
                         {reservation.isOwn ? 'Twoja rezerwacja' : 'Zajęte'}
+                        {dayMode && <span className="block-time">{day.startOf('day')
+                          .set({ hour: Math.floor(segment.startRow / 2), minute: segment.startRow % 2 * 30 })
+                          .toFormat('HH:mm')}–{segment.startRow + segment.rowCount === 48 ? '24:00' :
+                            day.startOf('day').set({ hour: Math.floor((segment.startRow + segment.rowCount) / 2),
+                              minute: (segment.startRow + segment.rowCount) % 2 * 30 }).toFormat('HH:mm')}</span>}
                       </div>
                     )
                   })}
                   {best && (
                     <div className="window-outline"
                       style={{ top: best.startRow * rowHeight, height: best.rowCount * rowHeight }}>
-                      <span className={windowOverlapsReservation ? 'sr-only' : undefined}>Najczystsze okno</span>
+                      <span className={overlap ? 'sr-only' : undefined}>{window.chargerId ? 'Najlepszy wolny termin' : 'Najczystsze okno'}</span>
                     </div>
                   )}
+                  {!dayMode && <PurityStrip day={day} slots={props.forecast} />}
                 </div>
               )
             })}
           </div>
         </div>
-        {(props.loading || props.error || !reservations) && (
+        {(props.loading || props.error || (dayMode ? !props.dayReservations : !reservations)) && (
           <div className="calendar-overlay">
             <div className="feedback" role="status">
               <p>{props.loading ? 'Sprawdzanie dostępności…' : props.error?.message ?? 'Nie można sprawdzić dostępności bez listy stanowisk.'}</p>
