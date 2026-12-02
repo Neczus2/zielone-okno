@@ -22,6 +22,7 @@ Aplikacja dla kierowcy samochodu elektrycznego: miks energetyczny Wielkiej Bryta
 - TypeScript 6.x. Nie używać 7.x (ryzyko błędów buildu na Vercel).
 - Baza: Supabase Postgres, dostęp wyłącznie przez backend (connection pooler).
 - Testy: Vitest. Daty i strefy czasowe: Luxon.
+- Testy frontendu podmieniają fetch na odpowiedzi Response, ustawiają strefę Europe/Warsaw i zamrażają zegar.
 - Hosting: Vercel, dwa projekty (katalogi główne `apps/web` i `apps/api`).
 - Przepływ frontendu: strony, komponenty, klient API.
 - Przepływ backendu: trasy, serwisy, API energii lub baza.
@@ -94,3 +95,5 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Czytelne komunikaty błędów, np. o zajętym terminie.
 - Na telefonie widok jednego dnia.
 - Widok miksu: 3 dni, wskazany najczystszy.
+- Kolory interfejsu pochodzą ze zmiennych CSS. Przełącznik w nagłówku zapamiętuje motyw, a domyślnie działa wybór systemowy.
+- „Moje rezerwacje” pozwalają pobrać trwające i nadchodzące terminy w pliku .ics.

@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Zielone Okno</title>
+    <script id="initial-theme">
+      (() => {
+        function chooseTheme(saved, prefersDark) {
+          if (saved === 'light' || saved === 'dark') return saved
+          return prefersDark ? 'dark' : 'light'
+        }
+        let saved
+        try { saved = localStorage.getItem('zielone-okno-theme') } catch {}
+        document.documentElement.dataset.theme = chooseTheme(
+          saved, window.matchMedia?.('(prefers-color-scheme: dark)').matches,
+        )
+      })()
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;display=swap" />

@@ -8,11 +8,60 @@
   --lime: #C8EE5A;
   --busy: #D9DEDC;
   --danger: #A33A2B;
+  --accent-fill: #14503C;
+  --on-accent: #FFFFFF;
+  --selected: #edf5ef;
+  --success: #e6f0e9;
+  --own: #dcebe1;
+  --past: #d9dedc88;
+  --window: #e9f4dc;
+  --overlay: #f4f7f5f2;
+  --on-accent-line: #ffffff50;
+  --backdrop: #1f2a2780;
+  --fuel-biomass: #356d51;
+  --fuel-nuclear: #14503c;
+  --fuel-hydro: #53916f;
+  --fuel-wind: #6aa282;
+  --fuel-solar: #93bc9e;
+  --fuel-gas: #65716d;
+  --fuel-coal: #434c49;
+  --fuel-imports: #a0aaa6;
+  --fuel-other: #c4ceca;
+  color-scheme: light;
   color: var(--ink);
   background: var(--bg);
   font-family: 'Schibsted Grotesk', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
+}
+
+[data-theme='dark'] {
+  --ink: #e6eee9;
+  --muted: #b1c3ba;
+  --bg: #131d19;
+  --surface: #1d2b24;
+  --line: #40564a;
+  --green: #a3e4ba;
+  --busy: #394740;
+  --danger: #ffb6a8;
+  --accent-fill: #184a36;
+  --selected: #253b30;
+  --success: #294536;
+  --own: #304d3c;
+  --past: #40564a80;
+  --window: #284534;
+  --overlay: #131d19f2;
+  --backdrop: #0b130dcc;
+  --fuel-biomass: #59966d;
+  --fuel-nuclear: #3a7453;
+  --fuel-hydro: #73ad98;
+  --fuel-wind: #86c28b;
+  --fuel-solar: #b9d8a8;
+  --fuel-gas: #829089;
+  --fuel-coal: #54635c;
+  --fuel-imports: #a4afaa;
+  --fuel-other: #c4ceca;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -46,7 +95,7 @@ nav { display: flex; gap: 4px; }
 nav button { border-color: transparent; font-size: .875rem; }
 nav [aria-current] { background: var(--bg); color: var(--green); font-weight: 700; }
 .login-button { justify-self: end; color: var(--green); font-size: .875rem; font-weight: 700; }
-.login-button[aria-pressed='true'] { background: var(--green); color: var(--surface); }
+.login-button[aria-pressed='true'], .theme-button[aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }
 
 .calendar-page, .placeholder { padding-block: 36px 48px; }
 .calendar-page { display: grid; gap: 24px; }
@@ -67,7 +116,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .charger[aria-pressed='true'] {
   border-color: var(--green);
   box-shadow: inset 0 0 0 1px var(--green);
-  background: #edf5ef;
+  background: var(--selected);
 }
 .availability-badge {
   justify-self: start;
@@ -78,7 +127,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   font-weight: 600;
   color: var(--muted);
 }
-.availability-badge.available { background: #e6f0e9; color: var(--green); }
+.availability-badge.available { background: var(--success); color: var(--green); }
 
 .duration { border: 0; padding: 0; margin: 0; min-width: 0; }
 .duration legend { padding: 0; margin-bottom: 8px; }
@@ -93,17 +142,17 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   white-space: nowrap;
 }
 .duration-options span { display: block; min-width: 44px; padding: 6px 8px; text-align: center; border-radius: 5px; cursor: pointer; }
-.duration-options input:checked + span { background: var(--green); color: var(--surface); font-weight: 700; }
+.duration-options input:checked + span { background: var(--accent-fill); color: var(--on-accent); font-weight: 700; }
 .duration-options input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
 
-.best-window { padding: 20px 24px; border-radius: 12px; background: var(--green); color: var(--surface); }
+.best-window { padding: 20px 24px; border-radius: 12px; background: var(--accent-fill); color: var(--on-accent); }
 .best-window h2 { margin-bottom: 8px; }
 .best-window button:focus-visible { outline-color: var(--lime); }
 .window-details { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .window-hours, .window-percentage { font-weight: 700; font-size: clamp(1.9rem, 5vw, 3.25rem); letter-spacing: -.045em; line-height: 1.1; }
 .window-hours { white-space: nowrap; }
 .window-percentage { color: var(--lime); }
-.forecast-note { margin-top: 14px; padding-top: 10px; border-top: 1px solid #ffffff50; font-size: .875rem; }
+.forecast-note { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--on-accent-line); font-size: .875rem; }
 .feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .charger-section .feedback { color: var(--danger); }
 
@@ -123,8 +172,8 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .legend li { display: flex; align-items: center; gap: 4px; }
 .legend li > span { width: 11px; height: 11px; border: 1px solid var(--line); border-radius: 2px; }
 .legend .key-busy { background: var(--busy); }
-.legend .key-own { background: #dcebe1; border-color: var(--green); }
-.legend .key-window { border: 2px solid var(--green); background: var(--lime); }
+.legend .key-own { background: var(--own); border-color: var(--green); }
+.legend .key-window { border: 2px solid var(--green); background: var(--window); }
 .day-picker { display: none; }
 
 .calendar-frame { position: relative; border-top: 1px solid var(--line); }
@@ -140,25 +189,26 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .day-lines > div { height: 24px; border-bottom: 1px solid var(--bg); }
 .day-lines > div:nth-child(even) { border-color: var(--line); }
 .past-time, .reservation, .window-outline { position: absolute; inset-inline: 0; }
-.past-time { top: 0; background: #d9dedc88; }
+.past-time { top: 0; background: var(--past); }
 .reservation, .window-outline { inset-inline: 2px; border-radius: 4px; font-size: .75rem; font-weight: 600; overflow: hidden; }
 .reservation { padding: 3px 5px; background: var(--busy); }
-.reservation.own { background: #dcebe1; color: var(--green); }
+.reservation.own { background: var(--own); color: var(--green); }
 .window-outline {
   z-index: 2;
   pointer-events: none;
   padding: 2px 4px;
   outline: 2px solid var(--green);
   outline-offset: -2px;
-  background: #c8ee5a40;
+  background: var(--window);
   color: var(--green);
 }
+.window-outline:has(.sr-only) { background: transparent; }
 .calendar-overlay {
   position: absolute;
   inset: 49px 0 0;
   display: grid;
   place-items: center;
-  background: #f4f7f5f2;
+  background: var(--overlay);
   padding: 16px;
   z-index: 5;
 }
@@ -184,7 +234,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   .calendar-summary { flex-direction: column; align-items: start; gap: 5px; }
   .day-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0 8px 8px; }
   .day-picker button { display: grid; justify-items: center; padding: 3px 0; font-size: .75rem; }
-  .day-picker [aria-pressed='true'] { background: var(--green); color: var(--surface); }
+  .day-picker [aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }
   .calendar-grid { grid-template-columns: 48px minmax(0, 1fr); }
   .calendar-grid .desktop-day { display: none; }
 }
@@ -192,6 +242,8 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .header-account { justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .header-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-account button { flex-shrink: 0; }
+.header-actions { display: flex; gap: 4px; }
+.theme-button { color: var(--green); font-size: .875rem; white-space: nowrap; }
 .content-page { display: grid; gap: 16px; padding-block: 36px 48px; }
 .login-panel, .energy-day, .reservation-item {
   border: 1px solid var(--line);
@@ -200,7 +252,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 }
 .login-panel { width: min(100%, 440px); display: grid; gap: 16px; padding: 20px; }
 .account-mode, .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.account-mode [aria-pressed='true'], button.primary-button { background: var(--green); color: var(--surface); }
+.account-mode [aria-pressed='true'], button.primary-button { background: var(--accent-fill); color: var(--on-accent); }
 .account-form, .account-form label { display: grid; gap: 8px; }
 .account-form { gap: 14px; }
 .account-form input, .account-form select {
@@ -210,7 +262,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 }
 .account-form label { font-weight: 600; }
 .error-text { color: var(--danger); }
-.status-note { padding: 10px 12px; color: var(--green); background: #e6f0e9; border-radius: 7px; }
+.status-note { padding: 10px 12px; color: var(--green); background: var(--success); border-radius: 7px; }
 .book-window { margin-top: 12px; color: var(--green); font-weight: 700; }
 .day-track { cursor: pointer; }
 .day-track .reservation, .day-track .past-time { cursor: default; }
@@ -219,7 +271,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   padding: 22px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface); color: var(--ink);
 }
-.booking-dialog::backdrop { background: #1f2a2780; }
+.booking-dialog::backdrop { background: var(--backdrop); }
 .booking-dialog .action-group { justify-content: flex-end; }
 .reservation-group { display: grid; gap: 8px; }
 .reservation-list, .energy-sources { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
@@ -233,7 +285,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .energy-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 6px; }
 .cleanest-badge {
   padding: 4px 8px; border-radius: 5px;
-  font-size: .75rem; font-weight: 700; background: var(--green); color: var(--lime);
+  font-size: .75rem; font-weight: 700; background: var(--accent-fill); color: var(--lime);
 }
 .energy-percentage { font-size: 2rem; color: var(--green); }
 .energy-bar { display: flex; height: 12px; overflow: hidden; border-radius: 4px; background: var(--bg); }
@@ -244,8 +296,9 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 
 @media (max-width: 719px) {
   .header-layout { grid-template-columns: minmax(0, 1fr) auto; }
-  .header-account { flex-direction: column; align-items: flex-end; gap: 3px; max-width: 116px; }
-  .header-account span { max-width: 100%; }
+  .header-account { flex-direction: column; align-items: flex-end; gap: 3px; }
+  .header-account span { max-width: 180px; }
+  .header-actions button { padding-inline: 5px; font-size: .8rem; }
   .content-page { padding-block: 26px 36px; }
   .energy-grid { grid-template-columns: minmax(0, 1fr); }
   .content-page button, .booking-dialog button, .book-window, .header-account button { min-height: 44px; }
