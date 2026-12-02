@@ -1,11 +1,16 @@
 import { DateTime } from 'luxon'
-import type { Slot } from './energyApi.js'
+import { fetchSlots, type Slot } from './energyApi.js'
 
 const zone = 'Europe/London'
 const cleanFuels = new Set(['biomass', 'nuclear', 'hydro', 'wind', 'solar'])
 
 export function londonDayStart(now: DateTime) {
   return now.setZone(zone).startOf('day')
+}
+
+export function fetchForecast(now: DateTime) {
+  const start = londonDayStart(now)
+  return fetchSlots(start, start.plus({ days: 3, hours: 1 }))
 }
 
 export function groupEnergyDays(slots: Slot[], now: DateTime) {

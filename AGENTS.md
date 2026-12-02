@@ -68,6 +68,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 | `POST /api/auth/login` | nie | 200, 400, 401 |
 | `GET /api/energy-mix` | nie | 200, 502 |
 | `GET /api/charging-window?hours=3` | nie | 200, 400, 422, 502 |
+| `GET /api/charging-plan?hours&from&to` | nie | 200, 400, 502 |
 | `GET /api/chargers?from&to` (pole `available`, gdy podano zakres) | nie | 200, 400 |
 | `GET /api/chargers/:id/availability?from&to` (z tokenem oznacza własne) | opcjonalny | 200, 400, 401, 404 |
 | `GET /api/reservations` | tak | 200, 401 |
@@ -76,6 +77,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 
 - `energy-mix` zwraca `{ days: [{ date, availableSlots, expectedSlots, cleanPercentage, sources: [{ fuel, percentage }] }] }`.
 - `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
+- `charging-plan` szuka wolnego okna w zakresie do 24 godzin i zwraca `{ plan, reason, forecastUntil }`. Pełną 25-godzinną dobę frontend sprawdza w dwóch nakładających się zakresach.
 - `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
 - Rejestracja i logowanie zwracają `{ token, user: { id, username } }`.
 - Lista własnych rezerwacji zwraca `{ reservations: [{ id, chargerId, chargerName, startsAt, endsAt }] }`. Utworzenie zwraca `{ reservation: { id, chargerId, startsAt, endsAt } }`, a usunięcie zwraca `204` bez treści.

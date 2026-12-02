@@ -5,6 +5,7 @@ import type { Booking } from '../api/types'
 import { BestWindowCard } from '../components/BestWindowCard'
 import { BookingDialog } from '../components/BookingDialog'
 import { ChargerCards } from '../components/ChargerCards'
+import { ChargingPlanCard } from '../components/ChargingPlanCard'
 import { DurationPicker } from '../components/DurationPicker'
 import { WeekCalendar } from '../components/WeekCalendar'
 import { useRequest } from '../hooks/useRequest'
@@ -27,6 +28,8 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   })
   const [selectedDay, setSelectedDay] = useState<{ view: string; index: number }>()
   const [message, setMessage] = useState('')
+  const [planning, setPlanning] = useState(false)
+  const [planRevision, setPlanRevision] = useState(0)
 
   const now = DateTime.local().setLocale('pl')
   const firstDay = now.startOf('day').plus({ days: weekOffset * 7 })
@@ -64,12 +67,17 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   function refreshAvailability() {
     availability.retry()
     windowChargers.retry()
+    setPlanRevision((value) => value + 1)
+  }
+
+  function book(next: Booking) {
+    setMessage('')
+    onBook(next)
   }
 
   function selectTime(startsAt: string) {
     if (charger) {
-      setMessage('')
-      onBook({ chargerId: charger.id, chargerName: charger.name, startsAt, hours })
+      book({ chargerId: charger.id, chargerName: charger.name, startsAt, hours })
     }
   }
 
@@ -101,7 +109,12 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
         )}
       </section>
       <DurationPicker hours={hours} onChange={setHours} />
-      <BestWindowCard {...bestWindow} canBook={!!charger} onBook={selectTime} />
+      <div className="action-group">
+        <button type="button" aria-pressed={!planning} onClick={() => setPlanning(false)}>Najbliższe dni</button>
+        <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>Zaplanuj termin</button>
+      </div>
+      {planning ? <ChargingPlanCard today={now.startOf('day')} hours={hours} revision={planRevision} onBook={book} />
+        : <BestWindowCard {...bestWindow} canBook={!!charger} onBook={selectTime} />}
       <WeekCalendar days={days} now={now} mobileDay={mobileDay}
         onDayChange={(index) => setSelectedDay({ view, index })}
         weekOffset={weekOffset} onWeekChange={(offset) => {
@@ -120,6 +133,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
             const dayOffset = Math.round(day.diff(now.startOf('day'), 'days').days)
             const targetWeek = Math.floor(dayOffset / 7)
             const targetFrom = now.startOf('day').plus({ days: targetWeek * 7 }).toJSDate().toISOString()
+            setSelectedChargerId(booking.chargerId)
             setWeekOffset(targetWeek)
             setSelectedDay({ view: `${targetFrom}/${start ?? ''}`, index: dayOffset % 7 })
             setMessage(notice)

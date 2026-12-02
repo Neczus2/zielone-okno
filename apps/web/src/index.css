@@ -147,6 +147,11 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 
 .best-window { padding: 20px 24px; border-radius: 12px; background: var(--accent-fill); color: var(--on-accent); }
 .best-window h2 { margin-bottom: 8px; }
+.plan-card { display: grid; gap: 12px; }
+.plan-fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.plan-fields label { display: grid; gap: 4px; }
+.plan-fields input, .plan-fields select { min-height: 44px; font: inherit; }
+.action-group button[aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }
 .best-window button:focus-visible { outline-color: var(--lime); }
 .window-details { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .window-hours, .window-percentage { font-weight: 700; font-size: clamp(1.9rem, 5vw, 3.25rem); letter-spacing: -.045em; line-height: 1.1; }

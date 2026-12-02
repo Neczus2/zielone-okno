@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js'
 import { ApiError } from '../errors.js'
+import type { PlanCharger } from './chargingPlan.js'
 
 type Charger = {
   id: string
@@ -45,4 +46,20 @@ export async function listChargerAvailability(
     order by starts_at
   `, [id, range.from, range.to, userId ?? null])
   return rows
+}
+
+export async function listPlanChargers(from: string, to: string): Promise<PlanCharger[]> {
+  const { rows } = await pool.query<{ id: string; name: string; start: Date | null; end: Date | null }>(`
+    select c.id, c.name, r.starts_at as start, r.ends_at as "end"
+    from public.chargers c
+    left join public.reservations r on r.charger_id = c.id
+      and tstzrange(r.starts_at, r.ends_at, '[)') && tstzrange($1, $2, '[)')
+  `, [from, to])
+  const chargers = new Map<string, PlanCharger>()
+  for (const row of rows) {
+    const charger = chargers.get(row.id) ?? { id: row.id, name: row.name, reservations: [] }
+    if (row.start && row.end) charger.reservations.push({ start: row.start.toISOString(), end: row.end.toISOString() })
+    chargers.set(row.id, charger)
+  }
+  return [...chargers.values()]
 }
