@@ -3,17 +3,14 @@ import { DateTime } from 'luxon'
 import { z } from 'zod'
 import { ApiError } from '../errors.js'
 import { findBestWindow } from '../services/chargingWindow.js'
-import { energyMix, groupEnergyDays, londonDayStart } from '../services/energy.js'
-import { fetchSlots } from '../services/energyApi.js'
+import { cleanShare, energyMix, fetchForecast, groupEnergyDays } from '../services/energy.js'
+import { chooseChargingPlan } from '../services/chargingPlan.js'
+import { listPlanChargers } from '../services/chargers.js'
+import { rangeSchema } from '../validation.js'
 
 export const energyRouter = Router()
 
 const hoursSchema = z.string().regex(/^[1-6]$/).transform(Number)
-
-function fetchForecast(now: DateTime) {
-  const start = londonDayStart(now)
-  return fetchSlots(start, start.plus({ days: 3, hours: 1 }))
-}
 
 function roundPercentage(value: number) {
   return Math.round(value * 10) / 10
@@ -57,4 +54,36 @@ energyRouter.get('/charging-window', async (request, response) => {
     availableSlots: candidates.length,
     expectedSlots: forecast.reduce((total, day) => total + day.expectedSlots, 0),
   })
+})
+
+energyRouter.get('/charging-plan', async (request, response) => {
+  const hours = hoursSchema.safeParse(request.query.hours)
+  const range = rangeSchema.safeParse(request.query)
+  if (!hours.success || !range.success
+      || Date.parse(range.data.to) - Date.parse(range.data.from) > 24 * 3600000) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Podaj czas od 1 do 6 godzin i zakres najwyżej 24 godzin.')
+  }
+
+  const now = DateTime.now()
+  const from = Math.max(Date.parse(range.data.from), now.toMillis())
+  const to = Date.parse(range.data.to)
+  const slots = groupEnergyDays(await fetchForecast(now), now).flatMap((day) => day.slots)
+  const candidates = slots.filter((slot) => Date.parse(slot.from) >= from && Date.parse(slot.to) <= to)
+  const chargers = candidates.length >= hours.data * 2
+    ? await listPlanChargers(range.data.from, range.data.to)
+    : []
+  const { plan, reason } = chooseChargingPlan(candidates, chargers, hours.data)
+  response.json({
+    plan,
+    reason,
+    forecastUntil: slots.at(-1)?.to ?? null,
+  })
+})
+
+energyRouter.get('/forecast', async (_request, response) => {
+  const now = DateTime.now()
+  const days = groupEnergyDays(await fetchForecast(now), now)
+  response.json({ slots: days.flatMap((day) => day.slots.map((slot) => ({
+    start: slot.from, end: slot.to, cleanPercentage: roundPercentage(cleanShare(slot)),
+  }))) })
 })

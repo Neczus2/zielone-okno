@@ -1,4 +1,4 @@
-import type { Charger, ChargingWindow, Credentials, EnergyDay, Range, Reservation, SavedReservation, Session } from './types'
+import type { Charger, ChargingPlan, ChargingWindow, Credentials, EnergyDay, ForecastSlot, Range, Reservation, SavedReservation, Session } from './types'
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
@@ -61,6 +61,31 @@ export function getChargingWindow(hours: number, signal: AbortSignal) {
   return request<ChargingWindow>('/api/charging-window', { signal, params: { hours: String(hours) } })
 }
 
+export async function getChargingPlan(hours: number, range: Range, signal: AbortSignal): Promise<ChargingPlan> {
+  const load = (params: Range) => request<ChargingPlan>('/api/charging-plan', {
+    signal, params: { ...params, hours: String(hours) },
+  })
+  const from = Date.parse(range.from)
+  const to = Date.parse(range.to)
+  const limit = 24 * 3600000
+  if (to - from <= limit) return load(range)
+
+  // Dwa zachodzące zakresy podczas jesiennej zmiany czasu obejmują każde okno 1–6 h.
+  const results = await Promise.all([
+    load({ from: range.from, to: new Date(from + limit).toISOString() }),
+    load({ from: new Date(to - limit).toISOString(), to: range.to }),
+  ])
+  const plan = results.flatMap((result) => result.plan ? [result.plan] : [])
+    .sort((a, b) => b.cleanPercentage - a.cleanPercentage || a.start.localeCompare(b.start)
+      || a.chargerName.localeCompare(b.chargerName))[0] ?? null
+  return {
+    plan,
+    reason: plan ? null : results.some((result) => result.reason === 'NO_FREE_WINDOW')
+      ? 'NO_FREE_WINDOW' : 'NO_FORECAST',
+    forecastUntil: results.flatMap((result) => result.forecastUntil ?? []).sort().at(-1) ?? null,
+  }
+}
+
 export function getAvailability(chargerId: string, range: Range, signal: AbortSignal, token?: string) {
   return request<{ reservations: Reservation[] }>(
     `/api/chargers/${encodeURIComponent(chargerId)}/availability`, { signal, params: range, token },
@@ -77,6 +102,10 @@ export function register(body: Credentials) {
 
 export function getEnergyMix(signal: AbortSignal) {
   return request<{ days: EnergyDay[] }>('/api/energy-mix', { signal })
+}
+
+export function getForecast(signal: AbortSignal) {
+  return request<{ slots: ForecastSlot[] }>('/api/forecast', { signal })
 }
 
 export function getReservations(token: string, signal: AbortSignal) {
