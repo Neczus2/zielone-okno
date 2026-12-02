@@ -2,15 +2,15 @@ import { DateTime } from 'luxon'
 import type { EnergyDay } from '../api/types'
 
 const fuels = new Map([
-  ['biomass', { name: 'Biomasa', color: '#356d51' }],
-  ['nuclear', { name: 'Atom', color: '#14503c' }],
-  ['hydro', { name: 'Woda', color: '#53916f' }],
-  ['wind', { name: 'Wiatr', color: '#6aa282' }],
-  ['solar', { name: 'Słońce', color: '#93bc9e' }],
-  ['gas', { name: 'Gaz', color: '#65716d' }],
-  ['coal', { name: 'Węgiel', color: '#434c49' }],
-  ['imports', { name: 'Import', color: '#a0aaa6' }],
-  ['other', { name: 'Inne', color: '#c4ceca' }],
+  ['biomass', { name: 'Biomasa', color: 'var(--fuel-biomass)' }],
+  ['nuclear', { name: 'Atom', color: 'var(--fuel-nuclear)' }],
+  ['hydro', { name: 'Woda', color: 'var(--fuel-hydro)' }],
+  ['wind', { name: 'Wiatr', color: 'var(--fuel-wind)' }],
+  ['solar', { name: 'Słońce', color: 'var(--fuel-solar)' }],
+  ['gas', { name: 'Gaz', color: 'var(--fuel-gas)' }],
+  ['coal', { name: 'Węgiel', color: 'var(--fuel-coal)' }],
+  ['imports', { name: 'Import', color: 'var(--fuel-imports)' }],
+  ['other', { name: 'Inne', color: 'var(--fuel-other)' }],
 ])
 
 const percent = new Intl.NumberFormat('pl', { style: 'percent', maximumFractionDigits: 1 })

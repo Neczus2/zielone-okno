@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, deleteReservation, getReservations } from '../api/client'
+import { buildIcs } from '../calendar/ics'
 import { useRequest } from '../hooks/useRequest'
 
 type Props = {
@@ -19,6 +20,19 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
   const reservations = useRequest(token ? load : null)
   const now = Date.now()
   const list = reservations.data?.reservations ?? []
+  const upcoming = list.filter((reservation) => Date.parse(reservation.endsAt) > now)
+
+  function downloadCalendar() {
+    const active = upcoming.filter((reservation) => Date.parse(reservation.endsAt) > Date.now())
+    if (!active.length) return
+    const file = new Blob([buildIcs(active, new Date())], { type: 'text/calendar;charset=utf-8' })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'zielone-okno-rezerwacje.ics'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
 
   useEffect(() => {
     if (token && reservations.error instanceof ApiError && reservations.error.status === 401) onExpired(token)
@@ -74,8 +88,11 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
         </div>
       )}
       {list.length > 0 && <p className="muted">Czas lokalny ({DateTime.local().zoneName})</p>}
+      {upcoming.length > 0 && (
+        <div><button type="button" onClick={downloadCalendar}>Pobierz kalendarz (.ics)</button></div>
+      )}
       {[false, true].map((ended) => {
-        const group = list.filter((reservation) => (Date.parse(reservation.endsAt) <= now) === ended)
+        const group = ended ? list.filter((reservation) => Date.parse(reservation.endsAt) <= now) : upcoming
         if (!group.length) return null
         return (
           <section className="reservation-group" key={String(ended)}>

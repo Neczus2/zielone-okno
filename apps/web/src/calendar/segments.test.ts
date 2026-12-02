@@ -24,3 +24,9 @@ it('pomija kolejny dzień, jeśli przedział kończy się o północy', () => {
 it('pomija dzień poza przedziałem', () => {
   expect(getSegment('2026-12-03T08:00Z', '2026-12-03T09:00Z', day)).toBeNull()
 })
+
+it('na wiosennej zmianie czasu używa godzin lokalnego zegara', () => {
+  const springDay = DateTime.fromISO('2026-03-29', { zone: 'Europe/Warsaw' })
+  expect(getSegment('2026-03-29T00:30Z', '2026-03-29T01:30Z', springDay))
+    .toEqual({ startRow: 3, rowCount: 4 })
+})

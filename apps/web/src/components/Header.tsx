@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 export const tabs = {
   calendar: 'Kalendarz',
   energy: 'Miks energetyczny',
@@ -10,6 +12,17 @@ export type Tab = keyof typeof tabs
 export function Header({ active, onChange, username, onLogout }: {
   active: Tab; onChange: (tab: Tab) => void; username?: string; onLogout: () => void
 }) {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+
+  function toggleTheme() {
+    const theme = dark ? 'light' : 'dark'
+    document.documentElement.dataset.theme = theme
+    setDark(!dark)
+    try { localStorage.setItem('zielone-okno-theme', theme) } catch {
+      // Motyw działa także przy zablokowanym zapisie.
+    }
+  }
+
   return (
     <header className="site-header">
       <div className="shell header-layout">
@@ -25,8 +38,11 @@ export function Header({ active, onChange, username, onLogout }: {
         </nav>
         <div className="header-account">
           {username && <span className="muted" title={username}>{username}</span>}
-          <button className="login-button" type="button" aria-pressed={username ? undefined : active === 'login'}
-            onClick={username ? onLogout : () => onChange('login')}>{username ? 'Wyloguj się' : tabs.login}</button>
+          <div className="header-actions">
+            <button type="button" className="theme-button" aria-pressed={dark} onClick={toggleTheme}>Tryb ciemny</button>
+            <button className="login-button" type="button" aria-pressed={username ? undefined : active === 'login'}
+              onClick={username ? onLogout : () => onChange('login')}>{username ? 'Wyloguj się' : tabs.login}</button>
+          </div>
         </div>
       </div>
     </header>

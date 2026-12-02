@@ -1,0 +1,68 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it, vi } from 'vitest'
+import { BookingDialog } from './BookingDialog'
+
+const booking = { chargerId: 'stacja-a', chargerName: 'A', startsAt: '2026-12-02T11:00:00+01:00', hours: 2 }
+
+function open(startsAt = booking.startsAt) {
+  const callbacks = { onClose: vi.fn(), onSuccess: vi.fn(), onConflict: vi.fn(), onExpired: vi.fn() }
+  render(<BookingDialog booking={{ ...booking, startsAt }} token="token-testowy" {...callbacks} />)
+  return callbacks
+}
+
+it.each([['00', '10:00'], ['30', '10:30']])('wysyła start :%s w UTC i zgłasza sukces', async (minute, utcTime) => {
+  const fetcher = vi.fn(async (_url: URL, init: RequestInit) => {
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(String(init.body))).toEqual({
+      chargerId: booking.chargerId, startsAt: `2026-12-02T${utcTime}:00Z`, hours: 2,
+    })
+    return Response.json({ reservation: {} }, { status: 201 })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  const { onSuccess } = open()
+  if (minute === '30') await userEvent.selectOptions(screen.getByLabelText('Początek ładowania'), '30')
+  await userEvent.click(screen.getByRole('button', { name: 'Zarezerwuj' }))
+  expect(fetcher).toHaveBeenCalledOnce()
+  expect(onSuccess).toHaveBeenCalledWith(expect.stringContaining(`11:${minute}-13:${minute}`))
+})
+
+it('przy konflikcie odświeża dostępność i zostawia dialog otwarty', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({}, { status: 409 })))
+  const { onConflict } = open()
+  await userEvent.click(screen.getByRole('button', { name: 'Zarezerwuj' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ten termin jest już zajęty. Wybierz inny.')
+  expect(onConflict).toHaveBeenCalledOnce()
+  expect(screen.getByRole('dialog')).toHaveAttribute('open')
+})
+
+it('zgłasza wygaśnięcie sesji z użytym tokenem', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({}, { status: 401 })))
+  const { onExpired } = open()
+  await userEvent.click(screen.getByRole('button', { name: 'Zarezerwuj' }))
+  expect(onExpired).toHaveBeenCalledExactlyOnceWith('token-testowy')
+})
+
+it('blokuje kolejne wysłanie podczas zapisu', async () => {
+  let finish: (value: Response) => void = () => {}
+  const fetcher = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve }))
+  vi.stubGlobal('fetch', fetcher)
+  const { onSuccess } = open()
+  const button = screen.getByRole('button', { name: 'Zarezerwuj' })
+  await userEvent.click(button)
+  expect(button).toBeDisabled()
+  await userEvent.click(button)
+  expect(fetcher).toHaveBeenCalledOnce()
+  await act(() => finish(Response.json({ reservation: {} }, { status: 201 })))
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce())
+})
+
+it('blokuje wysłanie terminu z przeszłości', async () => {
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  open('2026-11-30T11:00:00+01:00')
+  const button = screen.getByRole('button', { name: 'Zarezerwuj' })
+  expect(button).toBeDisabled()
+  await userEvent.click(button)
+  expect(fetcher).not.toHaveBeenCalled()
+})
