@@ -1,15 +1,13 @@
 import { getEnergyMix } from '../api/client'
 import { EnergyDayCard } from '../components/EnergyDayCard'
 import { useRequest } from '../hooks/useRequest'
+import { useLanguage } from '../i18n/language'
 
-const labels = ['Dziś', 'Jutro', 'Pojutrze']
-const summaries = [
-  'Dziś udział czystej energii jest najwyższy.',
-  'Jutro udział czystej energii jest najwyższy.',
-  'Pojutrze udział czystej energii jest najwyższy.',
-]
+const labels = ['today', 'tomorrow', 'dayAfter'] as const
+const summaries = ['summaryToday', 'summaryTomorrow', 'summaryDayAfter'] as const
 
 export function EnergyPage() {
+  const { t, errorText } = useLanguage()
   const { data, error, loading, retry } = useRequest(getEnergyMix)
   const days = data?.days ?? []
   let bestIndex = -1
@@ -23,19 +21,19 @@ export function EnergyPage() {
 
   return (
     <main className="shell content-page">
-      <h1>Miks energetyczny</h1>
-      <p className="muted">Dni według czasu londyńskiego</p>
-      {loading && <p role="status">Pobieranie miksu energetycznego…</p>}
+      <h1>{t('energyMix')}</h1>
+      <p className="muted">{t('londonDays')}</p>
+      {loading && <p role="status">{t('mixLoading')}</p>}
       {error && (
         <div className="feedback">
-          <p className="error-text" role="alert">{error.message}</p>
-          <button type="button" onClick={retry}>Spróbuj ponownie</button>
+          <p className="error-text" role="alert">{errorText(error)}</p>
+          <button type="button" onClick={retry}>{t('retry')}</button>
         </div>
       )}
-      {bestIndex >= 0 && <p>{summaries[bestIndex]}</p>}
+      {bestIndex >= 0 && <p>{t(summaries[bestIndex])}</p>}
       <div className="energy-grid">
         {days.map((day, index) => (
-          <EnergyDayCard key={day.date} day={day} label={labels[index]} best={bestIndex === index} />
+          <EnergyDayCard key={day.date} day={day} label={t(labels[index])} best={bestIndex === index} />
         ))}
       </div>
     </main>

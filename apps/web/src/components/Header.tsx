@@ -1,18 +1,20 @@
 import { useState } from 'react'
+import { useLanguage } from '../i18n/language'
 
 export const tabs = {
-  calendar: 'Kalendarz',
-  energy: 'Miks energetyczny',
-  reservations: 'Moje rezerwacje',
-  analytics: 'Analityka',
-  login: 'Zaloguj się',
-}
+  calendar: 'calendar',
+  energy: 'energyMix',
+  reservations: 'myReservations',
+  analytics: 'analytics',
+  login: 'signIn',
+} as const
 
 export type Tab = keyof typeof tabs
 
 export function Header({ active, onChange, username, onLogout }: {
   active: Tab; onChange: (tab: Tab) => void; username?: string; onLogout: () => void
 }) {
+  const { t, language, setLanguage } = useLanguage()
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
 
   function toggleTheme() {
@@ -29,20 +31,26 @@ export function Header({ active, onChange, username, onLogout }: {
       <div className="shell header-layout">
         <div className="identity">
           <strong>Zielone Okno</strong>
-          <span>Stacja King's Cross, Londyn</span>
+          <span>{t('stationLocation')}</span>
         </div>
-        <nav aria-label="Widoki aplikacji">
+        <nav aria-label={t('appViews')}>
           {(['calendar', 'energy', 'reservations', 'analytics'] as const).map((tab) => (
             <button key={tab} type="button" aria-current={active === tab ? 'page' : undefined}
-              onClick={() => onChange(tab)}>{tabs[tab]}</button>
+              onClick={() => onChange(tab)}>{t(tabs[tab])}</button>
           ))}
         </nav>
         <div className="header-account">
           {username && <span className="muted" title={username}>{username}</span>}
           <div className="header-actions">
-            <button type="button" className="theme-button" aria-pressed={dark} onClick={toggleTheme}>Tryb ciemny</button>
+            <button type="button" className="theme-button" aria-pressed={dark} onClick={toggleTheme}>{t('darkMode')}</button>
+            <label className="language-picker">
+              <span className="sr-only">{t('language')}</span>
+              <select value={language} onChange={(event) => setLanguage(event.target.value === 'pl' ? 'pl' : 'en')}>
+                <option value="pl">PL</option><option value="en">EN</option>
+              </select>
+            </label>
             <button className="login-button" type="button" aria-pressed={username ? undefined : active === 'login'}
-              onClick={username ? onLogout : () => onChange('login')}>{username ? 'Wyloguj się' : tabs.login}</button>
+              onClick={username ? onLogout : () => onChange('login')}>{t(username ? 'signOut' : 'signIn')}</button>
           </div>
         </div>
       </div>

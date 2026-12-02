@@ -1,13 +1,15 @@
+import { useLanguage } from '../i18n/language'
 import { useCallback, useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
 import { getChargingPlan } from '../api/client'
-import type { Booking } from '../api/types'
+import type { Booking, ChargingPlan } from '../api/types'
 import { useRequest } from '../hooks/useRequest'
 
 export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
   today: DateTime; hours: number; revision: number; onBook: (booking: Booking) => void
-  onPlan?: (plan: import('../api/types').ChargingPlan['plan']) => void
+  onPlan: (plan: ChargingPlan['plan']) => void
 }) {
+  const { t, locale, errorText } = useLanguage()
   const [offset, setOffset] = useState(0)
   const [fromTime, setFromTime] = useState('')
   const [toTime, setToTime] = useState('')
@@ -26,35 +28,35 @@ export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
   const valid = !!from && !!to && from < to
   const { data, error, loading, retry } = useRequest(valid ? load : null)
   const plan = data?.plan ?? null
-  useEffect(() => { onPlan?.(plan) }, [onPlan, plan])
-  const time = (iso: string) => DateTime.fromISO(iso).setLocale('pl').toFormat('ccc, d MMM, HH:mm')
+  useEffect(() => { onPlan(plan) }, [onPlan, plan])
+  const time = (iso: string) => DateTime.fromISO(iso).setLocale(locale).toFormat('ccc, d MMM, HH:mm')
 
   return (
     <section className="best-window plan-card">
-      <h2>Zaplanuj termin</h2>
+      <h2>{t('planSlot')}</h2>
       <div className="plan-fields">
-        <label>Dzień <select value={offset} onChange={(event) => setOffset(Number(event.target.value))}>
+        <label>{t('day')} <select value={offset} onChange={(event) => setOffset(Number(event.target.value))}>
           {Array.from({ length: 7 }, (_, index) => (
             <option key={index} value={index}>{today.plus({ days: index }).toFormat('ccc, d MMM')}</option>
           ))}
         </select></label>
-        <label>Od godziny <input type="time" value={fromTime} onChange={(event) => setFromTime(event.target.value)} /></label>
-        <label>Gotowe do godziny <input type="time" value={toTime} onChange={(event) => setToTime(event.target.value)} /></label>
+        <label>{t('fromTime')} <input type="time" value={fromTime} onChange={(event) => setFromTime(event.target.value)} /></label>
+        <label>{t('toTime')} <input type="time" value={toTime} onChange={(event) => setToTime(event.target.value)} /></label>
       </div>
-      {!valid && <p role="alert">Podaj dostępne godziny, z końcem po początku.</p>}
-      {loading && <p role="status">Szukamy wolnego terminu…</p>}
-      {error && <div className="feedback"><p role="alert">{error.message}</p><button onClick={retry}>Spróbuj ponownie</button></div>}
-      {data?.reason === 'NO_FORECAST' && <p role="status">Brak pełnej prognozy w tym zakresie. Nadal możesz zarezerwować termin w kalendarzu.</p>}
-      {data?.reason === 'NO_FREE_WINDOW' && <p role="status">Brak wolnego okna w tym zakresie.</p>}
+      {!valid && <p role="alert">{t('invalidTimeRange')}</p>}
+      {loading && <p role="status">{t('planLoading')}</p>}
+      {error && <div className="feedback"><p role="alert">{errorText(error)}</p><button onClick={retry}>{t('retry')}</button></div>}
+      {data?.reason === 'NO_FORECAST' && <p role="status">{t('planNoForecast')}</p>}
+      {data?.reason === 'NO_FREE_WINDOW' && <p role="status">{t('planNoFree')}</p>}
       {plan && <div>
-        <p><strong>Stanowisko {plan.chargerName}</strong> · {time(plan.start)} – {time(plan.end)}</p>
-        <p>{new Intl.NumberFormat('pl', { style: 'percent', maximumFractionDigits: 1 }).format(plan.cleanPercentage / 100)} czystej energii</p>
+        <p><strong>{t('charger', { name: plan.chargerName })}</strong> · {time(plan.start)} – {time(plan.end)}</p>
+        <p>{new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(plan.cleanPercentage / 100)} {t('cleanEnergy')}</p>
         <button className="book-window" type="button" onClick={() => onBook({
           chargerId: plan.chargerId, chargerName: plan.chargerName, startsAt: plan.start, hours,
-        })}>Zarezerwuj</button>
+        })}>{t('book')}</button>
       </div>}
       {data?.forecastUntil && to && Date.parse(data.forecastUntil) < Date.parse(to) && (
-        <p className="forecast-note">Prognoza dostępna do {time(data.forecastUntil)}.</p>
+        <p className="forecast-note">{t('forecastUntil', { time: time(data.forecastUntil) })}</p>
       )}
     </section>
   )

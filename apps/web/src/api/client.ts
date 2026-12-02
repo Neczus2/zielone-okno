@@ -33,7 +33,7 @@ async function request<T>(path: string, { signal, params, method, token, body }:
     response = await fetch(url, { signal, method, headers, body: body && JSON.stringify(body) })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new Error('Nie udało się połączyć z API. Sprawdź połączenie z internetem.')
+    throw new ApiError(0, 'NETWORK_ERROR', 'Nie udało się połączyć z API. Sprawdź połączenie z internetem.')
   }
 
   if (response.status === 204) return undefined as T
@@ -49,7 +49,7 @@ async function request<T>(path: string, { signal, params, method, token, body }:
   try {
     return await response.json() as T
   } catch {
-    throw new Error('API zwróciło nieczytelną odpowiedź.')
+    throw new ApiError(response.status, 'INVALID_RESPONSE', 'API zwróciło nieczytelną odpowiedź.')
   }
 }
 
@@ -76,8 +76,11 @@ export async function getChargingPlan(hours: number, range: Range, signal: Abort
     load({ from: new Date(to - limit).toISOString(), to: range.to }),
   ])
   const plan = results.flatMap((result) => result.plan ? [result.plan] : [])
-    .sort((a, b) => b.cleanPercentage - a.cleanPercentage || a.start.localeCompare(b.start)
-      || a.chargerName.localeCompare(b.chargerName))[0] ?? null
+    .sort((a, b) => {
+      const difference = b.cleanPercentage - a.cleanPercentage
+      return Math.abs(difference) > 1e-9 ? difference
+        : a.start.localeCompare(b.start) || a.chargerName.localeCompare(b.chargerName)
+    })[0] ?? null
   return {
     plan,
     reason: plan ? null : results.some((result) => result.reason === 'NO_FREE_WINDOW')

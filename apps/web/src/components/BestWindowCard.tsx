@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/language'
 import { DateTime } from 'luxon'
 import { ApiError } from '../api/client'
 import type { ChargingWindow } from '../api/types'
@@ -8,19 +9,20 @@ type Props = {
 }
 
 export function BestWindowCard({ data, error, loading, retry, onBook, canBook }: Props) {
-  const start = data && DateTime.fromISO(data.start).setLocale('pl')
-  const end = data && DateTime.fromISO(data.end).setLocale('pl')
+  const { t, locale, errorText } = useLanguage()
+  const start = data && DateTime.fromISO(data.start).setLocale(locale)
+  const end = data && DateTime.fromISO(data.end).setLocale(locale)
 
   return (
     <section className="best-window" aria-labelledby="best-window-title">
-      <h2 id="best-window-title">Najczystsze okno</h2>
-      {loading && <p role="status">Wyznaczanie okna ładowania…</p>}
+      <h2 id="best-window-title">{t('cleanestWindow')}</h2>
+      {loading && <p role="status">{t('windowLoading')}</p>}
       {error instanceof ApiError && error.status === 422 ? (
-        <p role="status">Brak pełnego okna dla wybranego czasu ładowania.</p>
+        <p role="status">{t('windowUnavailable')}</p>
       ) : error && (
         <div role="status" className="feedback">
-          <p>{error.message}</p>
-          <button type="button" onClick={retry}>Spróbuj ponownie</button>
+          <p>{errorText(error)}</p>
+          <button type="button" onClick={retry}>{t('retry')}</button>
         </div>
       )}
       {data && start && end && (
@@ -30,23 +32,25 @@ export function BestWindowCard({ data, error, loading, retry, onBook, canBook }:
               <p className="window-hours">
                 <time dateTime={data.start}>{start.toFormat('HH:mm')}</time>
                 <span aria-hidden="true"> – </span>
-                <span className="sr-only"> do </span>
+                <span className="sr-only"> {t('to')} </span>
                 <time dateTime={data.end}>{end.toFormat('HH:mm')}</time>
               </p>
               <p>{start.toFormat('ccc, d MMMM')}{!start.hasSame(end, 'day') && ` – ${end.toFormat('ccc, d MMMM')}`}</p>
             </div>
             <div>
-              <p className="window-percentage">{new Intl.NumberFormat('pl', {
+              <p className="window-percentage">{new Intl.NumberFormat(locale, {
                 style: 'percent', maximumFractionDigits: 1,
               }).format(data.cleanPercentage / 100)}</p>
-              <p>czystej energii</p>
+              <p>{t('cleanEnergy')}</p>
             </div>
           </div>
           {data.availableSlots < data.expectedSlots && (
-            <p className="forecast-note">Prognoza niepełna: dostępne {data.availableSlots} z {data.expectedSlots} przedziałów</p>
+            <p className="forecast-note">{t('partialForecast', {
+              available: data.availableSlots.toLocaleString(locale), expected: data.expectedSlots.toLocaleString(locale),
+            })}</p>
           )}
           <button className="book-window" type="button" disabled={!canBook || start.toMillis() < Date.now()}
-            onClick={() => onBook(data.start)}>Zarezerwuj to okno</button>
+            onClick={() => onBook(data.start)}>{t('bookWindow')}</button>
         </>
       )}
     </section>

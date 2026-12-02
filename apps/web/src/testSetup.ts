@@ -7,6 +7,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 
 process.env.TZ = 'Europe/Warsaw'
 Settings.defaultZone = 'Europe/Warsaw'
+Object.defineProperty(navigator, 'language', { configurable: true, value: 'pl-PL' })
 
 Object.assign(HTMLDialogElement.prototype, {
   showModal(this: HTMLDialogElement) { this.setAttribute('open', '') },

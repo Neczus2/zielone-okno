@@ -7,12 +7,14 @@ import { AnalyticsPage } from './pages/AnalyticsPage'
 import { EnergyPage } from './pages/EnergyPage'
 import { LoginPage } from './pages/LoginPage'
 import { ReservationsPage } from './pages/ReservationsPage'
+import { useLanguage, type TextKey } from './i18n/language'
 
 export default function App() {
+  const { t } = useLanguage()
   const [active, setActive] = useState<Tab>('calendar')
   const [session, setSession] = useState(readSession)
   const [booking, setBooking] = useState<Booking | null>(null)
-  const [loginMessage, setLoginMessage] = useState<string>()
+  const [loginMessage, setLoginMessage] = useState<TextKey>()
   const currentToken = useRef(session?.token)
 
   const expireSession = useCallback((token: string) => {
@@ -20,7 +22,7 @@ export default function App() {
     currentToken.current = undefined
     clearSession()
     setSession(null)
-    setLoginMessage('Sesja wygasła. Zaloguj się ponownie.')
+    setLoginMessage('sessionExpired')
     setActive('login')
   }, [])
 
@@ -55,12 +57,12 @@ export default function App() {
           onCloseBooking={() => setBooking(null)} onBook={(next) => {
             setBooking(next)
             if (!session) {
-              setLoginMessage('Zaloguj się, aby zarezerwować termin.')
+              setLoginMessage('signInToBook')
               setActive('login')
             }
           }} />
       )}
-      {active === 'login' && <LoginPage message={loginMessage} onSuccess={signedIn} />}
+      {active === 'login' && <LoginPage message={loginMessage && t(loginMessage)} onSuccess={signedIn} />}
       {active === 'energy' && <EnergyPage />}
       {active === 'analytics' && (
         <AnalyticsPage token={session?.token} onExpired={expireSession} onLogin={() => changeTab('login')} />

@@ -1,3 +1,4 @@
+import { useLanguage, type TextKey } from '../i18n/language'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, createReservation } from '../api/client'
@@ -7,17 +8,18 @@ type Props = {
   booking: Booking
   token: string
   onClose: () => void
-  onSuccess: (message: string) => void
+  onSuccess: (startsAt: string, endsAt: string) => void
   onConflict: () => void
   onExpired: (token: string) => void
 }
 
 export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, onExpired }: Props) {
+  const { t, locale, errorText } = useLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
-  const initialStart = DateTime.fromISO(booking.startsAt).setLocale('pl')
+  const initialStart = DateTime.fromISO(booking.startsAt).setLocale(locale)
   const [minute, setMinute] = useState(initialStart.minute)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<Error | TextKey>()
   const start = initialStart.set({ minute })
   const end = start.plus({ hours: booking.hours })
   const isPast = start.toMillis() < Date.now()
@@ -33,24 +35,25 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
     event.preventDefault()
     if (submitting) return
     const startsAt = start.toUTC().toISO({ suppressMilliseconds: true })
-    if (!startsAt || start.toMillis() < Date.now()) {
-      setError('Początek rezerwacji nie może być w przeszłości.')
+    const endsAt = end.toUTC().toISO({ suppressMilliseconds: true })
+    if (!startsAt || !endsAt || start.toMillis() < Date.now()) {
+      setError('bookingPast')
       return
     }
 
     setSubmitting(true)
-    setError('')
+    setError(undefined)
     try {
       await createReservation(token, { chargerId: booking.chargerId, startsAt, hours: booking.hours })
-      onSuccess(`Zarezerwowano stanowisko ${booking.chargerName}: ${start.toFormat('ccc, d MMM, HH:mm')}-${endLabel}.`)
+      onSuccess(startsAt, endsAt)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         onExpired(token)
       } else if (error instanceof ApiError && error.status === 409) {
-        setError('Ten termin jest już zajęty. Wybierz inny.')
+        setError('bookingConflict')
         onConflict()
       } else {
-        setError(error instanceof Error ? error.message : 'Nie udało się zarezerwować terminu.')
+        setError(error instanceof Error ? error : 'bookingFailure')
       }
     } finally {
       setSubmitting(false)
@@ -64,9 +67,9 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
         if (!submitting) onClose()
       }}>
       <form className="account-form" onSubmit={submit}>
-        <h2 id="booking-title">Potwierdź rezerwację</h2>
-        <p><strong>Stanowisko {booking.chargerName}</strong> · {start.toFormat('cccc, d MMMM yyyy')}</p>
-        <label>Początek ładowania
+        <h2 id="booking-title">{t('bookingTitle')}</h2>
+        <p><strong>{t('charger', { name: booking.chargerName })}</strong> · {start.toFormat('cccc, d MMMM yyyy')}</p>
+        <label>{t('bookingStart')}
           <select value={minute} disabled={submitting} onChange={(event) => setMinute(Number(event.target.value))}>
             {[0, 30].map((value) => (
               <option key={value} value={value}
@@ -76,13 +79,13 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
             ))}
           </select>
         </label>
-        <p>Koniec {endLabel} · {booking.hours} h</p>
-        <p className="muted">Czas lokalny ({start.zoneName})</p>
-        {error && <p className="error-text" role="alert">{error}</p>}
+        <p>{t('bookingEnd', { time: endLabel })} · {booking.hours} h</p>
+        <p className="muted">{t('localTime', { zone: start.zoneName ?? '' })}</p>
+        {error && <p className="error-text" role="alert">{typeof error === 'string' ? t(error) : errorText(error, 'bookingFailure')}</p>}
         <div className="action-group">
-          <button type="button" onClick={onClose} disabled={submitting}>Anuluj</button>
+          <button type="button" onClick={onClose} disabled={submitting}>{t('cancel')}</button>
           <button className="primary-button" disabled={submitting || isPast}>
-            {submitting ? 'Rezerwowanie…' : 'Zarezerwuj'}
+            {submitting ? t('bookPending') : t('book')}
           </button>
         </div>
       </form>

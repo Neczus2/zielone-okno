@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/language'
 import { useCallback, useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, getAvailability, getChargers, getChargingWindow, getForecast } from '../api/client'
@@ -19,6 +20,7 @@ type Props = {
 }
 
 export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired }: Props) {
+  const { t, locale, errorText } = useLanguage()
   const [hours, setHours] = useState(booking?.hours ?? 3)
   const [selectedChargerId, setSelectedChargerId] = useState(booking?.chargerId)
   const [weekOffset, setWeekOffset] = useState(() => {
@@ -27,7 +29,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     return Math.max(0, Math.floor(start.diff(DateTime.local().startOf('day'), 'days').days / 7))
   })
   const [selectedDay, setSelectedDay] = useState<{ view: string; index: number }>()
-  const [message, setMessage] = useState('')
+  const [success, setSuccess] = useState<{ name: string; start: string; end: string }>()
   const [planning, setPlanning] = useState(false)
   const [planRevision, setPlanRevision] = useState(0)
   const [dayMode, setDayMode] = useState(true)
@@ -36,7 +38,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
       .diff(DateTime.local().startOf('day'), 'days').days)) : 0)
   const [plan, setPlan] = useState<ChargingPlan['plan']>(null)
 
-  const now = DateTime.local().setLocale('pl')
+  const now = DateTime.local().setLocale(locale)
   const count = dayMode ? 1 : 7
   const firstDay = now.startOf('day').plus({ days: dayMode ? dayOffset : weekOffset * 7 })
   const days = Array.from({ length: count }, (_, index) => firstDay.plus({ days: index }))
@@ -60,6 +62,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     available: windowChargers.data?.chargers.find(({ id }) => id === charger.id)?.available,
   })) ?? []
   const charger = chargers.find(({ id }) => id === selectedChargerId) ?? chargers[0]
+  const quickBookingCharger = dayMode ? chargers.find(({ available }) => available) ?? charger : charger
   const chargerId = charger?.id
   const ids = dayMode ? chargers.map(({ id }) => id).join(',') : chargerId
 
@@ -83,7 +86,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   }
 
   function book(next: Booking) {
-    setMessage('')
+    setSuccess(undefined)
     onBook(next)
   }
 
@@ -109,39 +112,45 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   const startDay = window && DateTime.fromISO(window.start)
   const defaultDay = startDay ? Math.max(0, days.findIndex((day) => day.hasSame(startDay, 'day'))) : 0
   const mobileDay = selectedDay?.view === view ? selectedDay.index : defaultDay
+  const successStart = success && DateTime.fromISO(success.start).setLocale(locale)
+  const successEnd = success && DateTime.fromISO(success.end).setLocale(locale)
 
   return (
     <main className="shell calendar-page">
-      <h1>Zaplanuj ładowanie</h1>
-      {message && <p className="status-note" role="status">{message}</p>}
+      <h1>{t('planCharging')}</h1>
+      {success && successStart && successEnd && <p className="status-note" role="status">{t('bookingSuccess', {
+        name: success.name, start: successStart.toFormat('ccc, d MMM, HH:mm'),
+        end: successEnd.toFormat(successStart.hasSame(successEnd, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm'),
+      })}</p>}
       {!dayMode && <section aria-labelledby="chargers-title" className="charger-section">
-        <h2 id="chargers-title">Stanowiska ładowania</h2>
-        {chargerList.loading && <p role="status">Pobieranie stanowisk…</p>}
+        <h2 id="chargers-title">{t('chargers')}</h2>
+        {chargerList.loading && <p role="status">{t('chargerLoading')}</p>}
         {chargerList.error && (
           <div className="feedback" role="status">
-            <p>{chargerList.error.message}</p>
-            <button type="button" onClick={chargerList.retry}>Spróbuj ponownie</button>
+            <p>{errorText(chargerList.error)}</p>
+            <button type="button" onClick={chargerList.retry}>{t('retry')}</button>
           </div>
         )}
-        {chargerList.data && !chargers.length && <p>Brak dostępnych stanowisk w tej stacji.</p>}
+        {chargerList.data && !chargers.length && <p>{t('chargersEmpty')}</p>}
         <ChargerCards chargers={chargers} selectedId={chargerId} onSelect={setSelectedChargerId} />
         {windowChargers.error && (
           <div className="feedback" role="status">
-            <p>Nie udało się sprawdzić stanowisk w najlepszym oknie.</p>
-            <button type="button" onClick={windowChargers.retry}>Spróbuj ponownie</button>
+            <p>{t('windowChargerError')}</p>
+            <button type="button" onClick={windowChargers.retry}>{t('retry')}</button>
           </div>
         )}
       </section>}
       <DurationPicker hours={hours} onChange={setHours} />
       <div className="action-group">
-        <button type="button" aria-pressed={!planning} onClick={() => setPlanning(false)}>Najbliższe dni</button>
-        <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>Zaplanuj termin</button>
+        <button type="button" aria-pressed={!planning} onClick={() => setPlanning(false)}>{t('nextDays')}</button>
+        <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>{t('planSlot')}</button>
       </div>
       {planning ? <ChargingPlanCard today={now.startOf('day')} hours={hours} revision={planRevision} onBook={book} onPlan={showPlan} />
-        : <BestWindowCard {...bestWindow} canBook={!!charger} onBook={selectTime} />}
+        : <BestWindowCard {...bestWindow} canBook={!!quickBookingCharger}
+          onBook={(startsAt) => selectTime(startsAt, quickBookingCharger?.id)} />}
       <div className="action-group">
-        <button type="button" aria-pressed={dayMode} onClick={() => setDayMode(true)}>Dzień: wszystkie stanowiska</button>
-        <button type="button" aria-pressed={!dayMode} onClick={() => setDayMode(false)}>Tydzień: jedno stanowisko</button>
+        <button type="button" aria-pressed={dayMode} onClick={() => setDayMode(true)}>{t('dayView')}</button>
+        <button type="button" aria-pressed={!dayMode} onClick={() => setDayMode(false)}>{t('weekView')}</button>
       </div>
       <WeekCalendar days={days} now={now} mobileDay={dayMode ? 0 : mobileDay}
         onDayChange={(index) => setSelectedDay({ view, index })}
@@ -159,10 +168,10 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
         onBook={selectTime} />
       {token && booking && (
         <BookingDialog booking={booking} token={token} onClose={onCloseBooking}
-          onConflict={refreshAvailability} onExpired={onExpired} onSuccess={(notice) => {
+          onConflict={refreshAvailability} onExpired={onExpired} onSuccess={(startsAt, endsAt) => {
             onCloseBooking()
             refreshAvailability()
-            const day = DateTime.fromISO(booking.startsAt).startOf('day')
+            const day = DateTime.fromISO(startsAt).startOf('day')
             const dayOffset = Math.round(day.diff(now.startOf('day'), 'days').days)
             const targetWeek = Math.floor(dayOffset / 7)
             const targetFrom = now.startOf('day').plus({ days: targetWeek * 7 }).toJSDate().toISOString()
@@ -170,7 +179,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
             setDayOffset(dayOffset)
             setWeekOffset(targetWeek)
             setSelectedDay({ view: `${targetFrom}/${start ?? ''}`, index: dayOffset % 7 })
-            setMessage(notice)
+            setSuccess({ name: booking.chargerName, start: startsAt, end: endsAt })
           }} />
       )}
     </main>
