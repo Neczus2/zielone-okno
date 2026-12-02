@@ -188,3 +188,69 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   .calendar-grid { grid-template-columns: 48px minmax(0, 1fr); }
   .calendar-grid .desktop-day { display: none; }
 }
+
+.header-account { justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.header-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-account button { flex-shrink: 0; }
+.content-page { display: grid; gap: 16px; padding-block: 36px 48px; }
+.login-panel, .energy-day, .reservation-item {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.login-panel { width: min(100%, 440px); display: grid; gap: 16px; padding: 20px; }
+.account-mode, .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.account-mode [aria-pressed='true'], button.primary-button { background: var(--green); color: var(--surface); }
+.account-form, .account-form label { display: grid; gap: 8px; }
+.account-form { gap: 14px; }
+.account-form input, .account-form select {
+  width: 100%; padding: 8px 10px; min-height: 44px;
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 7px;
+}
+.account-form label { font-weight: 600; }
+.error-text { color: var(--danger); }
+.status-note { padding: 10px 12px; color: var(--green); background: #e6f0e9; border-radius: 7px; }
+.book-window { margin-top: 12px; color: var(--green); font-weight: 700; }
+.day-track { cursor: pointer; }
+.day-track .reservation, .day-track .past-time { cursor: default; }
+.booking-dialog {
+  width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px);
+  padding: 22px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink);
+}
+.booking-dialog::backdrop { background: #1f2a2780; }
+.booking-dialog .action-group { justify-content: flex-end; }
+.reservation-group { display: grid; gap: 8px; }
+.reservation-list, .energy-sources { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.reservation-item {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  padding: 12px 16px; gap: 10px;
+}
+.energy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.energy-day { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 16px; }
+.energy-day.cleanest-day { border-color: var(--green); }
+.energy-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 6px; }
+.cleanest-badge {
+  padding: 4px 8px; border-radius: 5px;
+  font-size: .75rem; font-weight: 700; background: var(--green); color: var(--lime);
+}
+.energy-percentage { font-size: 2rem; color: var(--green); }
+.energy-bar { display: flex; height: 12px; overflow: hidden; border-radius: 4px; background: var(--bg); }
+.energy-bar span { flex-basis: 0; }
+.energy-sources li { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.energy-sources li span { display: inline-flex; align-items: center; gap: 6px; }
+.energy-sources i { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 2px; }
+
+@media (max-width: 719px) {
+  .header-layout { grid-template-columns: minmax(0, 1fr) auto; }
+  .header-account { flex-direction: column; align-items: flex-end; gap: 3px; max-width: 116px; }
+  .header-account span { max-width: 100%; }
+  .content-page { padding-block: 26px 36px; }
+  .energy-grid { grid-template-columns: minmax(0, 1fr); }
+  .content-page button, .booking-dialog button, .book-window, .header-account button { min-height: 44px; }
+  .duration-options span, .week-controls button, .day-picker button { min-height: 44px; }
+  .duration-options span { align-content: center; }
+  .week-controls button { min-width: 44px; }
+  .day-picker { gap: 2px; margin-inline: 2px; }
+}

@@ -1,17 +1,32 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
-import { getAvailability, getChargers, getChargingWindow } from '../api/client'
+import { ApiError, getAvailability, getChargers, getChargingWindow } from '../api/client'
+import type { Booking } from '../api/types'
 import { BestWindowCard } from '../components/BestWindowCard'
+import { BookingDialog } from '../components/BookingDialog'
 import { ChargerCards } from '../components/ChargerCards'
 import { DurationPicker } from '../components/DurationPicker'
 import { WeekCalendar } from '../components/WeekCalendar'
 import { useRequest } from '../hooks/useRequest'
 
-export function CalendarPage() {
-  const [hours, setHours] = useState(3)
-  const [selectedChargerId, setSelectedChargerId] = useState<string>()
-  const [weekOffset, setWeekOffset] = useState(0)
+type Props = {
+  token?: string
+  booking: Booking | null
+  onBook: (booking: Booking) => void
+  onCloseBooking: () => void
+  onExpired: (token: string) => void
+}
+
+export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired }: Props) {
+  const [hours, setHours] = useState(booking?.hours ?? 3)
+  const [selectedChargerId, setSelectedChargerId] = useState(booking?.chargerId)
+  const [weekOffset, setWeekOffset] = useState(() => {
+    if (!booking) return 0
+    const start = DateTime.fromISO(booking.startsAt).startOf('day')
+    return Math.max(0, Math.floor(start.diff(DateTime.local().startOf('day'), 'days').days / 7))
+  })
   const [selectedDay, setSelectedDay] = useState<{ view: string; index: number }>()
+  const [message, setMessage] = useState('')
 
   const now = DateTime.local().setLocale('pl')
   const firstDay = now.startOf('day').plus({ days: weekOffset * 7 })
@@ -38,9 +53,25 @@ export function CalendarPage() {
   const chargerId = charger?.id
 
   const loadAvailability = useCallback((signal: AbortSignal) => (
-    getAvailability(chargerId!, { from, to }, signal)
-  ), [chargerId, from, to])
+    getAvailability(chargerId!, { from, to }, signal, token)
+  ), [chargerId, from, to, token])
   const availability = useRequest(chargerId ? loadAvailability : null)
+
+  useEffect(() => {
+    if (token && availability.error instanceof ApiError && availability.error.status === 401) onExpired(token)
+  }, [availability.error, token, onExpired])
+
+  function refreshAvailability() {
+    availability.retry()
+    windowChargers.retry()
+  }
+
+  function selectTime(startsAt: string) {
+    if (charger) {
+      setMessage('')
+      onBook({ chargerId: charger.id, chargerName: charger.name, startsAt, hours })
+    }
+  }
 
   const view = `${from}/${start ?? ''}`
   const startDay = start && DateTime.fromISO(start)
@@ -50,6 +81,7 @@ export function CalendarPage() {
   return (
     <main className="shell calendar-page">
       <h1>Zaplanuj ładowanie</h1>
+      {message && <p className="status-note" role="status">{message}</p>}
       <section aria-labelledby="chargers-title" className="charger-section">
         <h2 id="chargers-title">Stanowiska ładowania</h2>
         {chargerList.loading && <p role="status">Pobieranie stanowisk…</p>}
@@ -69,7 +101,7 @@ export function CalendarPage() {
         )}
       </section>
       <DurationPicker hours={hours} onChange={setHours} />
-      <BestWindowCard {...bestWindow} />
+      <BestWindowCard {...bestWindow} canBook={!!charger} onBook={selectTime} />
       <WeekCalendar days={days} now={now} mobileDay={mobileDay}
         onDayChange={(index) => setSelectedDay({ view, index })}
         weekOffset={weekOffset} onWeekChange={(offset) => {
@@ -78,7 +110,21 @@ export function CalendarPage() {
         }}
         chargerName={charger?.name} window={bestWindow.data} windowLoading={bestWindow.loading}
         reservations={availability.data?.reservations} loading={availability.loading || chargerList.loading}
-        error={availability.error} retry={availability.retry} />
+        error={availability.error} retry={availability.retry} onBook={selectTime} />
+      {token && booking && (
+        <BookingDialog booking={booking} token={token} onClose={onCloseBooking}
+          onConflict={refreshAvailability} onExpired={onExpired} onSuccess={(notice) => {
+            onCloseBooking()
+            refreshAvailability()
+            const day = DateTime.fromISO(booking.startsAt).startOf('day')
+            const dayOffset = Math.round(day.diff(now.startOf('day'), 'days').days)
+            const targetWeek = Math.floor(dayOffset / 7)
+            const targetFrom = now.startOf('day').plus({ days: targetWeek * 7 }).toJSDate().toISOString()
+            setWeekOffset(targetWeek)
+            setSelectedDay({ view: `${targetFrom}/${start ?? ''}`, index: dayOffset % 7 })
+            setMessage(notice)
+          }} />
+      )}
     </main>
   )
 }

@@ -7,7 +7,9 @@ export const tabs = {
 
 export type Tab = keyof typeof tabs
 
-export function Header({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
+export function Header({ active, onChange, username, onLogout }: {
+  active: Tab; onChange: (tab: Tab) => void; username?: string; onLogout: () => void
+}) {
   return (
     <header className="site-header">
       <div className="shell header-layout">
@@ -21,8 +23,11 @@ export function Header({ active, onChange }: { active: Tab; onChange: (tab: Tab)
               onClick={() => onChange(tab)}>{tabs[tab]}</button>
           ))}
         </nav>
-        <button className="login-button" type="button" aria-pressed={active === 'login'}
-          onClick={() => onChange('login')}>{tabs.login}</button>
+        <div className="header-account">
+          {username && <span className="muted" title={username}>{username}</span>}
+          <button className="login-button" type="button" aria-pressed={username ? undefined : active === 'login'}
+            onClick={username ? onLogout : () => onChange('login')}>{username ? 'Wyloguj się' : tabs.login}</button>
+        </div>
       </div>
     </header>
   )
