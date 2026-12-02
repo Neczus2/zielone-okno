@@ -121,7 +121,7 @@ it('używa userId z tokenu przy tworzeniu i samodzielnie oblicza koniec', async 
     ...reservation, userId: otherUserId,
   }), authorization)
   expect(response.status).toBe(201)
-  expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('insert'), [chargerId, userId, start, end])
+  expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('insert'), [chargerId, userId, start, end, null])
   expect(await response.json()).toEqual({
     reservation: { id: reservationId, chargerId, startsAt: start.toISOString(), endsAt: end.toISOString() },
   })

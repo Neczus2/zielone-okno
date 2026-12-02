@@ -337,9 +337,20 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .energy-sources li { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
 .energy-sources li span { display: inline-flex; align-items: center; gap: 6px; }
 .energy-sources i { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 2px; }
+.analytics-panel { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.analytics-metrics, .analytics-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.analytics-metrics { margin: 0; }
+.analytics-metrics dd { margin: 4px 0 0; font-size: 1.25rem; font-weight: 700; }
+.analytics-chart { margin: 0; padding: 0; list-style: none; }
+.analytics-chart li { display: grid; grid-template-columns: 90px minmax(0, 1fr) 56px; gap: 8px; align-items: center; padding-block: 4px; }
+.analytics-chart li strong { text-align: end; }
+.analytics-bar { display: block; height: 10px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.analytics-bar span { display: block; height: 100%; background: var(--green); }
 
 @media (max-width: 719px) {
   .header-layout { grid-template-columns: minmax(0, 1fr) auto; }
+  .header-layout nav { flex-wrap: wrap; }
   .header-account { flex-direction: column; align-items: flex-end; gap: 3px; }
   .header-account span { max-width: 180px; }
   .header-actions button { padding-inline: 5px; font-size: .8rem; }
