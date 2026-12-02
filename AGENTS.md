@@ -9,7 +9,7 @@ Aplikacja dla kierowcy samochodu elektrycznego: miks energetyczny Wielkiej Bryta
 - Bez abstrakcji, które mają jedno użycie. Bez Turborepo, Dockera, bibliotek do stanu i innych narzędzi spoza tego pliku, chyba że prompt o nie prosi.
 - Obsługuj błędy, które realnie wystąpią (sieć, walidacja, baza, zewnętrzne API). Nie rozbudowuj rzadkich przypadków.
 - TypeScript w trybie `strict`, bez `any`.
-- Nazwy w kodzie po angielsku, teksty w interfejsie po polsku.
+- Nazwy w kodzie po angielsku. Teksty interfejsu mają wersję polską i angielską w `apps/web/src/i18n`.
 - Sekretów nie ma w repozytorium. Pliki `.env` są ignorowane, w repo tylko `.env.example`.
 - Nie wykonuj `git commit` ani `git push` bez prośby.
 - Po zmianach uruchom sprawdzenie typów, build i testy (jeśli istnieją). Napisz, co uruchomiłeś i z jakim wynikiem.
@@ -91,7 +91,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 ## Interfejs
 
 - Styl jasny i spokojny: grafitowy tekst, głęboka zieleń, limonkowy akcent.
-- Zakładki: Kalendarz (główna), Miks energetyczny, Moje rezerwacje, logowanie.
+- Zakładki: Kalendarz (główna), Miks energetyczny, Moje rezerwacje, Analityka i logowanie.
 - Kalendarz domyślnie pokazuje jeden dzień na wszystkich stanowiskach. Tryb tygodniowy ma osobny wybór stanowiska i informację o dostępności w najczystszym oknie.
 - Pasek prognozy jest osobny od bloków rezerwacji i pokazuje udział czystej energii w półgodzinnych przedziałach.
 - Pola: wolne, "Zajęte", "Twoja rezerwacja". Najlepsze okno to zielona ramka.
@@ -105,3 +105,4 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Widok miksu: 3 dni, wskazany najczystszy.
 - Kolory interfejsu pochodzą ze zmiennych CSS. Przełącznik w nagłówku zapamiętuje motyw, a domyślnie działa wybór systemowy.
 - „Moje rezerwacje” pozwalają pobrać trwające i nadchodzące terminy w pliku .ics.
+- Przełącznik PL/EN aktualizuje język dokumentu, formaty dat i liczb oraz teksty eksportu iCalendar. Frontend tłumaczy błędy API według kodu i statusu.

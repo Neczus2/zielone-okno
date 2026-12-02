@@ -1,4 +1,5 @@
 import type { SavedReservation } from '../api/types'
+import { translate, type Language } from '../i18n/language'
 
 function utc(value: Date) {
   return value.toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z'
@@ -9,8 +10,8 @@ function escapeText(value: string) {
     .replace(/,/g, '\\,').replace(/;/g, '\\;')
 }
 
-export function buildIcs(reservations: SavedReservation[], stamp: Date): string {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Zielone Okno//PL']
+export function buildIcs(reservations: SavedReservation[], stamp: Date, language: Language = 'pl'): string {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Zielone Okno//' + language.toUpperCase()]
   for (const { id, chargerName, startsAt, endsAt } of reservations) {
     lines.push(
       'BEGIN:VEVENT',
@@ -18,8 +19,8 @@ export function buildIcs(reservations: SavedReservation[], stamp: Date): string 
       'DTSTAMP:' + utc(stamp),
       'DTSTART:' + utc(new Date(startsAt)),
       'DTEND:' + utc(new Date(endsAt)),
-      'SUMMARY:' + escapeText('Ładowanie EV: stanowisko ' + chargerName),
-      'LOCATION:' + escapeText("Stacja King's Cross, Londyn"),
+      'SUMMARY:' + escapeText(translate(language, 'icsSummary', { name: chargerName })),
+      'LOCATION:' + escapeText(translate(language, 'stationLocation')),
       'END:VEVENT',
     )
   }

@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/language'
 import { useEffect, useRef } from 'react'
 import type { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
@@ -29,6 +30,7 @@ type Props = {
 }
 
 export function WeekCalendar(props: Props) {
+  const { t, errorText } = useLanguage()
   const { days, now, mobileDay, window, windowLoading, reservations } = props
   const dayMode = props.dayChargers !== undefined
   const columns = props.dayChargers
@@ -56,31 +58,33 @@ export function WeekCalendar(props: Props) {
     <section className={`calendar ${dayMode ? 'calendar-day' : ''}`} aria-labelledby="calendar-title">
       <div className="calendar-toolbar">
         <div>
-          <h2 id="calendar-title">{dayMode ? 'Kalendarz stanowisk' : 'Kalendarz'}{props.chargerName && ` · stanowisko ${props.chargerName}`}</h2>
-          <p className="muted">Czas lokalny ({now.zoneName})</p>
+          <h2 id="calendar-title">{dayMode ? t('calendarAll') : props.chargerName
+            ? t('calendarCharger', { name: props.chargerName }) : t('calendar')}</h2>
+          <p className="muted">{t('localTime', { zone: now.zoneName ?? '' })}</p>
         </div>
-        <div className="week-controls" aria-label={dayMode ? 'Wybór dnia' : 'Wybór tygodnia'} role="group">
-          <button type="button" aria-label={dayMode ? 'Poprzedni dzień' : 'Poprzednie siedem dni'} disabled={props.weekOffset === 0}
+        <div className="week-controls" aria-label={dayMode ? t('chooseDay') : t('chooseWeek')} role="group">
+          <button type="button" aria-label={dayMode ? t('previousDay') : t('previousWeek')} disabled={props.weekOffset === 0}
             onClick={() => props.onWeekChange(props.weekOffset - 1)}>‹</button>
-          <button type="button" onClick={() => props.onWeekChange(0)}>Dziś</button>
-          <button type="button" aria-label={dayMode ? 'Następny dzień' : 'Następne siedem dni'}
+          <button type="button" onClick={() => props.onWeekChange(0)}>{t('today')}</button>
+          <button type="button" aria-label={dayMode ? t('nextDay') : t('nextWeek')}
             onClick={() => props.onWeekChange(props.weekOffset + 1)}>›</button>
         </div>
       </div>
       <div className="calendar-summary">
         <p>{dayMode ? days[0].toFormat('cccc, d MMMM yyyy') : `${days[0].toFormat('d LLL')} – ${lastDay.toFormat('d LLL yyyy')}`}</p>
-        <ul className="legend" aria-label="Legenda">
-          <li><span className="key-free" />Wolne</li>
-          <li><span className="key-busy" />Zajęte</li>
-          <li><span className="key-own" />Twoja rezerwacja</li>
-          <li><span className="key-window" />Najczystsze okno</li>
+        <ul className="legend" aria-label={t('legend')}>
+          <li><span className="key-free" />{t('free')}</li>
+          <li><span className="key-busy" />{t('busy')}</li>
+          <li><span className="key-own" />{t('ownBooking')}</li>
+          <li><span className="key-window" />{t(window?.chargerId ? 'bestFree' : 'cleanestWindow')}</li>
         </ul>
       </div>
-      <ul className="legend purity-legend" aria-label="Czysta energia">
+      <ul className="legend purity-legend" aria-label={t('purity')}>
+        <li><strong>{t('purity')}</strong></li>
         {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
-        <li><span className="purity-missing" />Brak prognozy</li>
+        <li><span className="purity-missing" />{t('noForecast')}</li>
       </ul>
-      {!dayMode && <div className="day-picker" role="group" aria-label="Dzień kalendarza">
+      {!dayMode && <div className="day-picker" role="group" aria-label={t('calendarDay')}>
         {days.map((day, index) => (
           <button type="button" key={day.toISODate()} aria-pressed={mobileDay === index}
             aria-label={day.toFormat('cccc, d MMMM')} onClick={() => props.onDayChange(index)}>
@@ -89,13 +93,13 @@ export function WeekCalendar(props: Props) {
         ))}
       </div>}
       <div className="calendar-frame">
-        <div className="calendar-scroll" ref={scroller} tabIndex={0} aria-label="Godziny w kalendarzu">
+        <div className="calendar-scroll" ref={scroller} tabIndex={0} aria-label={t('calendarHours')}>
           <div className="calendar-grid calendar-days">
-            <div className="time-heading">Godz.</div>
+            <div className="time-heading">{t('hour')}</div>
             {columns.map(({ day, charger }, index) => (
               <div className={dayMode || index === mobileDay ? 'mobile-visible' : 'desktop-day'} key={charger?.id ?? day.toISODate()}>
                 <strong>{charger?.name ?? day.toFormat('ccc, d LLL')}</strong>
-                {!dayMode && day >= forecastEnd && <small>brak prognozy</small>}
+                {!dayMode && day >= forecastEnd && <small>{t('noForecast')}</small>}
               </div>
             ))}
           </div>
@@ -114,7 +118,7 @@ export function WeekCalendar(props: Props) {
                   && Date.parse(reservation.endsAt) > Date.parse(window.start))
               return (
                 <div className={`day-track ${dayMode || index === mobileDay ? 'mobile-visible' : 'desktop-day'}`}
-                  key={charger?.id ?? day.toISODate()} role="group" aria-label={charger ? `Stanowisko ${charger.name}` : day.toFormat('cccc, d MMMM')}
+                  key={charger?.id ?? day.toISODate()} role="group" aria-label={charger ? t('charger', { name: charger.name }) : day.toFormat('cccc, d MMMM')}
                   onClick={(event) => {
                     if (!busy || !(event.target instanceof Element) || event.target.closest('.reservation, .purity-strip')) return
                     const row = Math.floor((event.clientY - event.currentTarget.getBoundingClientRect().top) / rowHeight)
@@ -136,7 +140,7 @@ export function WeekCalendar(props: Props) {
                       <div className={`reservation ${reservation.isOwn ? 'own' : ''}`}
                         key={`${reservation.startsAt}/${reservation.endsAt}`}
                         style={{ top: segment.startRow * rowHeight, height: segment.rowCount * rowHeight }}>
-                        {reservation.isOwn ? 'Twoja rezerwacja' : 'Zajęte'}
+                        {reservation.isOwn ? t('ownBooking') : t('busy')}
                         {dayMode && <span className="block-time">{day.startOf('day')
                           .set({ hour: Math.floor(segment.startRow / 2), minute: segment.startRow % 2 * 30 })
                           .toFormat('HH:mm')}–{segment.startRow + segment.rowCount === 48 ? '24:00' :
@@ -148,7 +152,7 @@ export function WeekCalendar(props: Props) {
                   {best && (
                     <div className="window-outline"
                       style={{ top: best.startRow * rowHeight, height: best.rowCount * rowHeight }}>
-                      <span className={overlap ? 'sr-only' : undefined}>{window.chargerId ? 'Najlepszy wolny termin' : 'Najczystsze okno'}</span>
+                      <span className={overlap ? 'sr-only' : undefined}>{window.chargerId ? t('bestFree') : t('cleanestWindow')}</span>
                     </div>
                   )}
                   {!dayMode && <PurityStrip day={day} slots={props.forecast} />}
@@ -160,8 +164,8 @@ export function WeekCalendar(props: Props) {
         {(props.loading || props.error || (dayMode ? !props.dayReservations : !reservations)) && (
           <div className="calendar-overlay">
             <div className="feedback" role="status">
-              <p>{props.loading ? 'Sprawdzanie dostępności…' : props.error?.message ?? 'Nie można sprawdzić dostępności bez listy stanowisk.'}</p>
-              {props.error && <button type="button" onClick={props.retry}>Spróbuj ponownie</button>}
+              <p>{props.loading ? t('availabilityLoading') : props.error ? errorText(props.error) : t('availabilityMissing')}</p>
+              {props.error && <button type="button" onClick={props.retry}>{t('retry')}</button>}
             </div>
           </div>
         )}

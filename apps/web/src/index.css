@@ -287,6 +287,10 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .header-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-account button { flex-shrink: 0; }
 .header-actions { display: flex; gap: 4px; }
+.language-picker select {
+  height: 100%; min-height: 36px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--ink); font: inherit;
+}
 .theme-button { color: var(--green); font-size: .875rem; white-space: nowrap; }
 .content-page { display: grid; gap: 16px; padding-block: 36px 48px; }
 .login-panel, .energy-day, .reservation-item {
@@ -354,6 +358,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   .header-account { flex-direction: column; align-items: flex-end; gap: 3px; }
   .header-account span { max-width: 180px; }
   .header-actions button { padding-inline: 5px; font-size: .8rem; }
+  .language-picker select { min-width: 44px; min-height: 44px; font-size: .8rem; }
   .content-page { padding-block: 26px 36px; }
   .energy-grid { grid-template-columns: minmax(0, 1fr); }
   .content-page button, .booking-dialog button, .book-window, .header-account button { min-height: 44px; }

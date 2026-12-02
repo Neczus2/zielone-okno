@@ -24,7 +24,7 @@ it.each([['00', '10:00'], ['30', '10:30']])('wysyła start :%s w UTC i zgłasza 
   if (minute === '30') await userEvent.selectOptions(screen.getByLabelText('Początek ładowania'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Zarezerwuj' }))
   expect(fetcher).toHaveBeenCalledOnce()
-  expect(onSuccess).toHaveBeenCalledWith(expect.stringContaining(`11:${minute}-13:${minute}`))
+  expect(onSuccess).toHaveBeenCalledWith(`2026-12-02T${utcTime}:00Z`, `2026-12-02T12:${minute}:00Z`)
 })
 
 it('przy konflikcie odświeża dostępność i zostawia dialog otwarty', async () => {

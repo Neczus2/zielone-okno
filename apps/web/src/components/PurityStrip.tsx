@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/language'
 import { useState } from 'react'
 import { DateTime } from 'luxon'
 import type { ForecastSlot } from '../api/types'
@@ -6,11 +7,12 @@ import { getSegment } from '../calendar/segments'
 export const purityBands = ['<40%', '40–49%', '50–59%', '60–69%', '70%+']
 
 export function PurityStrip({ day, slots }: { day: DateTime; slots: ForecastSlot[] }) {
+  const { t, locale } = useLanguage()
   const [detail, setDetail] = useState('')
-  const percent = new Intl.NumberFormat('pl', { style: 'percent', maximumFractionDigits: 1 })
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 
   return (
-    <div className="purity-strip" role="group" aria-label="Prognoza czystej energii">
+    <div className="purity-strip" role="group" aria-label={t('purityForecast')}>
       {slots.map(({ start, end, cleanPercentage }) => {
         const segment = getSegment(start, end, day)
         if (!segment) return null
