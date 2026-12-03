@@ -71,7 +71,8 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 | `GET /api/charging-window?hours=3` | nie | 200, 400, 422, 502 |
 | `GET /api/charging-plan?hours&from&to` | nie | 200, 400, 502 |
 | `GET /api/forecast` | nie | 200, 502 |
-| `GET /api/analytics` | tak | 200, 401 |
+| `GET /api/analytics?period=30\|all` | tak | 200, 400, 401 |
+| `GET /api/chargers/availability?from&to` | opcjonalny | 200, 400, 401 |
 | `GET /api/chargers?from&to` (pole `available`, gdy podano zakres) | nie | 200, 400 |
 | `GET /api/chargers/:id/availability?from&to` (z tokenem oznacza własne) | opcjonalny | 200, 400, 401, 404 |
 | `GET /api/reservations` | tak | 200, 401 |
@@ -82,7 +83,9 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
 - `charging-plan` szuka wolnego okna w zakresie do 24 godzin i zwraca `{ plan, reason, forecastUntil }`. Pełną 25-godzinną dobę frontend sprawdza w dwóch nakładających się zakresach.
 - `forecast` zwraca `{ slots: [{ start, end, cleanPercentage }] }` dla trzech dni londyńskich.
-- `analytics` zwraca `{ period, mine, station }` dla rezerwacji zaczynających się w okresie od 30 dni wstecz do 30 dni naprzód. Statystyki stacji są zbiorcze, a godziny doby liczone w Londynie.
+- `analytics` zwraca `{ count, hours, cleanPercentage, charges }` dla własnych zakończonych rezerwacji. Domyślne `period=30` ogranicza wynik do ostatnich 30 dni, a `period=all` obejmuje całą historię.
+- `chargers/availability` zwraca listę stanowisk, każde z tablicą `reservations`, w jednym zapytaniu.
+- Poprawna prognoza jest przechowywana w pamięci instancji API przez 10 minut. Równoległe żądania współdzielą pobranie.
 - `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
 - Rejestracja i logowanie zwracają `{ token, user: { id, username } }`.
 - Lista własnych rezerwacji zwraca `{ reservations: [{ id, chargerId, chargerName, startsAt, endsAt }] }`. Utworzenie zwraca `{ reservation: { id, chargerId, startsAt, endsAt } }`, a usunięcie zwraca `204` bez treści.
@@ -92,16 +95,17 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 
 - Styl jasny i spokojny: grafitowy tekst, głęboka zieleń, limonkowy akcent.
 - Zakładki: Kalendarz (główna), Miks energetyczny, Moje rezerwacje, Analityka i logowanie.
-- Kalendarz domyślnie pokazuje jeden dzień na wszystkich stanowiskach. Tryb tygodniowy ma osobny wybór stanowiska i informację o dostępności w najczystszym oknie.
-- Pasek prognozy jest osobny od bloków rezerwacji i pokazuje udział czystej energii w półgodzinnych przedziałach.
+- Kalendarz pokazuje jeden dzień na czterech stanowiskach, również na telefonie. Pasek nad siatką pokazuje siedem dat z zaznaczeniem wybranego dnia i dnia najczystszego okna.
+- Pasek prognozy jest osobny od bloków rezerwacji i pokazuje udział czystej energii w półgodzinnych przedziałach. Obok legendy widać ładowanie, błąd z ponowieniem lub brak danych w wybranym dniu. Błąd prognozy nie blokuje ręcznej rezerwacji.
 - Pola: wolne, "Zajęte", "Twoja rezerwacja". Najlepsze okno to zielona ramka.
-- Kalendarz obejmuje całą dobę, przewija się do okna, obsługuje start o :30 i okno przez północ. Strzałki przełączają tygodnie.
-- Kalendarz zaczyna od dziś i pokazuje siedem kolejnych dni. Strzałki przesuwają widok o siedem dni, a „Dziś” przywraca pierwszy widok.
+- Kalendarz obejmuje całą dobę, przewija się do okna, obsługuje start o :30 i okno przez północ. Strzałki zmieniają datę o jeden dzień, a „Dziś” przywraca dzisiejszą datę i pierwsze siedem dni.
 - Poza dziś, jutrem i pojutrzem: "brak prognozy", rezerwacja nadal możliwa.
 - Dni miksu liczymy wg Londynu, godziny w kalendarzu pokazujemy w czasie użytkownika (z podpisem).
-- Kliknięcie terminu ustawia początek rezerwacji (z wyborem :00 lub :30), długość to wybrany czas ładowania. Otwiera się potwierdzenie. Gość najpierw się loguje.
+- Szybka rezerwacja najczystszego okna wybiera pierwsze stanowisko z potwierdzoną dostępnością. Z karty można przejść do dnia i godziny okna w kalendarzu.
+- Kliknięcie siatki lub ręczny formularz dostępny z klawiatury otwiera potwierdzenie. Formularz pomija przeszłe i nieistniejące godziny oraz terminy kolidujące z rezerwacjami.
+- Otwarcie potwierdzenia ustawia dzień rezerwacji i blokuje zapis do końca pobierania dostępności. Po konflikcie można wybrać drugą minutę lub rozwinąć formularz na tym samym dniu i stanowisku.
+- Gość przechodzi do logowania z fokusem na nazwie użytkownika. Po anulowaniu fokus wraca do przycisku lub siatki, a po udanym zapisie trafia na komunikat.
 - Czytelne komunikaty błędów, np. o zajętym terminie.
-- Na telefonie widok tygodniowy pokazuje jeden wybrany dzień, a dzienny wszystkie cztery stanowiska.
 - Widok miksu: 3 dni, wskazany najczystszy.
 - Kolory interfejsu pochodzą ze zmiennych CSS. Przełącznik w nagłówku zapamiętuje motyw, a domyślnie działa wybór systemowy.
 - „Moje rezerwacje” pozwalają pobrać trwające i nadchodzące terminy w pliku .ics.

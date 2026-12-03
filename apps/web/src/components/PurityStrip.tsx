@@ -9,19 +9,33 @@ export const purityBands = ['<40%', '40–49%', '50–59%', '60–69%', '70%+']
 export function PurityStrip({ day, slots }: { day: DateTime; slots: ForecastSlot[] }) {
   const { t, locale } = useLanguage()
   const [detail, setDetail] = useState('')
+  const [active, setActive] = useState(0)
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
+  const segments = slots.flatMap((slot) => {
+    const segment = getSegment(slot.start, slot.end, day)
+    return segment ? [{ ...slot, ...segment }] : []
+  })
 
   return (
     <div className="purity-strip" role="group" aria-label={t('purityForecast')}>
-      {slots.map(({ start, end, cleanPercentage }) => {
-        const segment = getSegment(start, end, day)
-        if (!segment) return null
+      {segments.map(({ start, startRow, rowCount, cleanPercentage }, index) => {
         const band = Math.max(0, Math.min(4, Math.floor(cleanPercentage / 10) - 3))
         const label = `${DateTime.fromISO(start).toFormat('HH:mm')} · ${percent.format(cleanPercentage / 100)}`
         return <button type="button" className={`purity-${band}`} key={start} aria-label={label}
-          style={{ top: `${segment.startRow / 48 * 100}%`, height: `${segment.rowCount / 48 * 100}%` }}
+          tabIndex={index === Math.min(active, segments.length - 1) ? 0 : -1}
+          style={{ top: `${startRow / 48 * 100}%`, height: `${rowCount / 48 * 100}%` }}
           onMouseEnter={() => setDetail(label)} onMouseLeave={() => setDetail('')}
-          onFocus={() => setDetail(label)} onBlur={() => setDetail('')} onClick={() => setDetail(label)}>
+          onFocus={() => { setActive(index); setDetail(label) }}
+          onBlur={() => setDetail('')} onClick={() => { setActive(index); setDetail(label) }}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+            event.preventDefault()
+            const next = index + (event.key === 'ArrowDown' ? 1 : -1)
+            event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
+          }}>
+          {DateTime.fromISO(start).minute === 0 && <span className="purity-value" aria-hidden="true">
+            {Math.round(cleanPercentage)}%
+          </span>}
           {detail === label && <span className="purity-tooltip" aria-hidden="true">{label}</span>}
         </button>
       })}

@@ -17,17 +17,21 @@ export function useRequest<T>(load: ((signal: AbortSignal) => Promise<T>) | null
         if (!controller.signal.aborted) setResult({ load, attempt, data })
       },
       (error: Error) => {
-        if (!controller.signal.aborted) setResult({ load, attempt, error })
+        if (!controller.signal.aborted) setResult((previous) => ({
+          load, attempt, error, data: previous?.load === load ? previous.data : undefined,
+        }))
       },
     )
     return () => controller.abort()
   }, [load, attempt])
 
-  const current = result?.load === load && result.attempt === attempt ? result : undefined
+  const previous = load && result?.load === load ? result : undefined
+  const current = previous?.attempt === attempt ? previous : undefined
   return {
-    data: current?.data,
+    data: previous?.data,
     error: current?.error,
-    loading: load !== null && current === undefined,
+    loading: load !== null && current === undefined && previous?.data === undefined,
+    refreshing: load !== null && current === undefined && previous?.data !== undefined,
     retry: () => setAttempt((value) => value + 1),
   }
 }

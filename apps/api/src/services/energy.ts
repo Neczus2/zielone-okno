@@ -3,6 +3,9 @@ import { fetchSlots, type Slot } from './energyApi.js'
 
 const zone = 'Europe/London'
 const cleanFuels = new Set(['biomass', 'nuclear', 'hydro', 'wind', 'solar'])
+const forecastTtl = 10 * 60_000
+let forecast: { day: number; expires: number; slots: Slot[] } | undefined
+let pending: { day: number; request: Promise<Slot[]> } | undefined
 
 export function londonDayStart(now: DateTime) {
   return now.setZone(zone).startOf('day')
@@ -10,7 +13,18 @@ export function londonDayStart(now: DateTime) {
 
 export function fetchForecast(now: DateTime) {
   const start = londonDayStart(now)
-  return fetchSlots(start, start.plus({ days: 3, hours: 1 }))
+  const day = start.toMillis()
+  if (forecast?.day === day && forecast.expires > Date.now()) return Promise.resolve(forecast.slots)
+  if (pending?.day === day) return pending.request
+
+  const request = fetchSlots(start, start.plus({ days: 3, hours: 1 })).then((slots) => {
+    if (pending?.request === request) forecast = { day, expires: Date.now() + forecastTtl, slots }
+    return slots
+  }).finally(() => {
+    if (pending?.request === request) pending = undefined
+  })
+  pending = { day, request }
+  return request
 }
 
 export function groupEnergyDays(slots: Slot[], now: DateTime) {

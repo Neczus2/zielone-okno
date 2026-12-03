@@ -2,7 +2,8 @@ import { useLanguage, type TextKey } from '../i18n/language'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, createReservation } from '../api/client'
-import type { Booking } from '../api/types'
+import { overlapsReservation } from '../calendar/bookingSlots'
+import type { Booking, Reservation } from '../api/types'
 
 type Props = {
   booking: Booking
@@ -10,19 +11,24 @@ type Props = {
   onClose: () => void
   onSuccess: (startsAt: string, endsAt: string) => void
   onConflict: () => void
+  onChooseAnother?: (startsAt: string) => void
+  reservations?: Reservation[]
+  availabilityLoading?: boolean
   onExpired: (token: string) => void
 }
 
-export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, onExpired }: Props) {
+export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, onChooseAnother, reservations, availabilityLoading, onExpired }: Props) {
   const { t, locale, errorText } = useLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const initialStart = DateTime.fromISO(booking.startsAt).setLocale(locale)
   const [minute, setMinute] = useState(initialStart.minute)
+  const [rejectedMinutes, setRejectedMinutes] = useState<number[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<Error | TextKey>()
   const start = initialStart.set({ minute })
   const end = start.plus({ hours: booking.hours })
-  const isPast = start.toMillis() < Date.now()
+  const blocked = (time: DateTime) => rejectedMinutes.includes(time.minute) || time.toMillis() < Date.now()
+    || overlapsReservation(time, booking.hours, reservations ?? [])
   const endLabel = end.toFormat(start.hasSame(end, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm')
 
   useEffect(() => {
@@ -33,13 +39,15 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    if (submitting || availabilityLoading) return
     const startsAt = start.toUTC().toISO({ suppressMilliseconds: true })
     const endsAt = end.toUTC().toISO({ suppressMilliseconds: true })
     if (!startsAt || !endsAt || start.toMillis() < Date.now()) {
       setError('bookingPast')
       return
     }
+
+    if (blocked(start)) return
 
     setSubmitting(true)
     setError(undefined)
@@ -50,6 +58,7 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
       if (error instanceof ApiError && error.status === 401) {
         onExpired(token)
       } else if (error instanceof ApiError && error.status === 409) {
+        setRejectedMinutes((previous) => [...previous, minute])
         setError('bookingConflict')
         onConflict()
       } else {
@@ -70,10 +79,13 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
         <h2 id="booking-title">{t('bookingTitle')}</h2>
         <p><strong>{t('charger', { name: booking.chargerName })}</strong> · {start.toFormat('cccc, d MMMM yyyy')}</p>
         <label>{t('bookingStart')}
-          <select value={minute} disabled={submitting} onChange={(event) => setMinute(Number(event.target.value))}>
+          <select value={minute} disabled={submitting} onChange={(event) => {
+            setMinute(Number(event.target.value))
+            if (error === 'bookingConflict') setError(undefined)
+          }}>
             {[0, 30].map((value) => (
               <option key={value} value={value}
-                disabled={initialStart.set({ minute: value }).toMillis() < Date.now()}>
+                disabled={blocked(initialStart.set({ minute: value }))}>
                 {initialStart.set({ minute: value }).toFormat('HH:mm')}
               </option>
             ))}
@@ -81,10 +93,13 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
         </label>
         <p>{t('bookingEnd', { time: endLabel })} · {booking.hours} h</p>
         <p className="muted">{t('localTime', { zone: start.zoneName ?? '' })}</p>
+        {availabilityLoading && <p role="status">{t('availabilityLoading')}</p>}
         {error && <p className="error-text" role="alert">{typeof error === 'string' ? t(error) : errorText(error, 'bookingFailure')}</p>}
         <div className="action-group">
           <button type="button" onClick={onClose} disabled={submitting}>{t('cancel')}</button>
-          <button className="primary-button" disabled={submitting || isPast}>
+          {error === 'bookingConflict' && onChooseAnother && <button type="button"
+            onClick={() => onChooseAnother(start.toJSDate().toISOString())}>{t('chooseAnotherSlot')}</button>}
+          <button className="primary-button" disabled={submitting || availabilityLoading || blocked(start)}>
             {submitting ? t('bookPending') : t('book')}
           </button>
         </div>

@@ -63,3 +63,21 @@ export async function listPlanChargers(from: string, to: string): Promise<PlanCh
   }
   return [...chargers.values()]
 }
+
+export async function listStationAvailability(range: { from: string; to: string }, userId?: string) {
+  const { rows } = await pool.query<Charger & { startsAt: Date | null; endsAt: Date | null; isOwn: boolean }>(`
+    select c.id, c.name, c.location, r.starts_at as "startsAt", r.ends_at as "endsAt",
+      coalesce(r.user_id = $3::uuid, false) as "isOwn"
+    from public.chargers c
+    left join public.reservations r on r.charger_id = c.id
+      and tstzrange(r.starts_at, r.ends_at, '[)') && tstzrange($1, $2, '[)')
+    order by c.name, r.starts_at
+  `, [range.from, range.to, userId ?? null])
+  const chargers = new Map<string, Charger & { reservations: { startsAt: Date; endsAt: Date; isOwn: boolean }[] }>()
+  for (const { id, name, location, startsAt, endsAt, isOwn } of rows) {
+    const charger = chargers.get(id) ?? { id, name, location, reservations: [] }
+    if (startsAt && endsAt) charger.reservations.push({ startsAt, endsAt, isOwn })
+    chargers.set(id, charger)
+  }
+  return [...chargers.values()]
+}

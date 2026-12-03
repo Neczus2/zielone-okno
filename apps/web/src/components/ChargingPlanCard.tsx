@@ -1,34 +1,47 @@
 import { useLanguage } from '../i18n/language'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { getChargingPlan } from '../api/client'
 import type { Booking, ChargingPlan } from '../api/types'
 import { useRequest } from '../hooks/useRequest'
 
+const times = Array.from({ length: 48 }, (_, index) =>
+  `${String(Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`)
+
 export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
-  today: DateTime; hours: number; revision: number; onBook: (booking: Booking) => void
-  onPlan: (plan: ChargingPlan['plan']) => void
+  today: DateTime; hours: number; revision: number; onBook: (booking: Booking, opener: HTMLElement) => void
+  onPlan: (plan: ChargingPlan['plan'], navigate: boolean) => void
 }) {
   const { t, locale, errorText } = useLanguage()
   const [offset, setOffset] = useState(0)
   const [fromTime, setFromTime] = useState('')
   const [toTime, setToTime] = useState('')
   const day = today.plus({ days: offset })
-  const at = (time: string) => {
+  const at = (date: DateTime, time: string) => {
     const [hour, minute] = time.split(':').map(Number)
-    const result = day.set({ hour, minute })
+    const result = date.set({ hour, minute })
     return result.hour === hour && result.minute === minute ? result : null
   }
-  const from = (fromTime ? at(fromTime) : day)?.toUTC().toISO()
-  const to = (toTime ? at(toTime) : day.plus({ days: 1 }))?.toUTC().toISO()
+  const nextDay = day.plus({ days: 1 })
+  const overnight = !!fromTime && !!toTime && toTime < fromTime
+  const from = (fromTime ? at(day, fromTime) : day)?.toUTC().toISO()
+  const to = (toTime ? at(overnight ? nextDay : day, toTime) : nextDay)?.toUTC().toISO()
   const load = useCallback((signal: AbortSignal) => {
     void revision
     return getChargingPlan(hours, { from: from!, to: to! }, signal)
   }, [from, to, hours, revision])
   const valid = !!from && !!to && from < to
-  const { data, error, loading, retry } = useRequest(valid ? load : null)
+  const tooShort = valid && Date.parse(to) - Math.max(Date.parse(from), Date.now()) < hours * 3600000
+  const { data, error, loading, refreshing, retry } = useRequest(valid && !tooShort ? load : null)
   const plan = data?.plan ?? null
-  useEffect(() => { onPlan(plan) }, [onPlan, plan])
+  const criteria = `${offset}/${fromTime}/${toTime}/${hours}`
+  const lastNavigation = useRef({ criteria: '', revision })
+  useEffect(() => {
+    if (lastNavigation.current.revision !== revision) lastNavigation.current = { criteria, revision }
+    const navigate = !!plan && lastNavigation.current.criteria !== criteria
+    if (navigate) lastNavigation.current = { criteria, revision }
+    onPlan(plan, navigate)
+  }, [criteria, revision, onPlan, plan])
   const time = (iso: string) => DateTime.fromISO(iso).setLocale(locale).toFormat('ccc, d MMM, HH:mm')
 
   return (
@@ -40,20 +53,31 @@ export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
             <option key={index} value={index}>{today.plus({ days: index }).toFormat('ccc, d MMM')}</option>
           ))}
         </select></label>
-        <label>{t('fromTime')} <input type="time" value={fromTime} onChange={(event) => setFromTime(event.target.value)} /></label>
-        <label>{t('toTime')} <input type="time" value={toTime} onChange={(event) => setToTime(event.target.value)} /></label>
+        <label>{t('fromTime')} <select aria-label={t('fromTime')} value={fromTime} onChange={(event) => setFromTime(event.target.value)}>
+          <option value="">{t('dayStart')}</option>
+          {times.map((time) => <option key={time}>{time}</option>)}
+        </select></label>
+        <label>{t('toTime')} <select aria-label={t('toTime')} value={toTime} onChange={(event) => setToTime(event.target.value)}>
+          <option value="">{t('dayEnd')}</option>
+          {times.map((time) => <option key={time}>{time}</option>)}
+        </select></label>
       </div>
+      {overnight && <p>{t('endsNextDay')}</p>}
       {!valid && <p role="alert">{t('invalidTimeRange')}</p>}
-      {loading && <p role="status">{t('planLoading')}</p>}
+      {tooShort && <p role="status">{t('planRangeTooShort')}</p>}
+      {loading && <div role="status">
+        <p>{t('planLoading')}</p>
+        <div className="loading-skeleton" aria-hidden="true"><span /><span /></div>
+      </div>}
       {error && <div className="feedback"><p role="alert">{errorText(error)}</p><button onClick={retry}>{t('retry')}</button></div>}
       {data?.reason === 'NO_FORECAST' && <p role="status">{t('planNoForecast')}</p>}
       {data?.reason === 'NO_FREE_WINDOW' && <p role="status">{t('planNoFree')}</p>}
       {plan && <div>
         <p><strong>{t('charger', { name: plan.chargerName })}</strong> · {time(plan.start)} – {time(plan.end)}</p>
         <p>{new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(plan.cleanPercentage / 100)} {t('cleanEnergy')}</p>
-        <button className="book-window" type="button" onClick={() => onBook({
+        <button className="book-window" type="button" disabled={refreshing} onClick={(event) => onBook({
           chargerId: plan.chargerId, chargerName: plan.chargerName, startsAt: plan.start, hours,
-        })}>{t('book')}</button>
+        }, event.currentTarget)}>{t('book')}</button>
       </div>}
       {data?.forecastUntil && to && Date.parse(data.forecastUntil) < Date.parse(to) && (
         <p className="forecast-note">{t('forecastUntil', { time: time(data.forecastUntil) })}</p>
