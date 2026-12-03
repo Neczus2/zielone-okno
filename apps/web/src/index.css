@@ -391,3 +391,17 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   .week-controls button { min-width: 44px; }
   .day-picker { gap: 2px; margin-inline: 2px; }
 }
+
+/* Poprawki układu po przeglądzie */
+.identity strong { white-space: nowrap; }
+.calendar-planner, .calendar-schedule { grid-template-columns: minmax(0, 1fr); }
+.calendar-planner .window-details { flex-wrap: wrap; }
+.segmented { justify-self: stretch; }
+
+@media (max-width: 719px) {
+  .header-layout { grid-template-columns: minmax(0, 1fr); }
+  .header-layout nav { grid-row: 3; }
+  .header-layout nav button { font-size: .72rem; }
+  .header-account { flex-direction: row; justify-content: space-between; align-items: center; justify-self: stretch; }
+  .header-actions { margin-inline-start: auto; }
+}

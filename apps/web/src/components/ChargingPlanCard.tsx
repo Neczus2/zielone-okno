@@ -30,7 +30,7 @@ export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
   const { data, error, loading, retry } = useRequest(valid && !tooShort ? load : null)
   const plan = data?.plan ?? null
   const criteria = `${offset}/${fromTime}/${toTime}/${hours}`
-  const lastNavigation = useRef({ criteria, revision })
+  const lastNavigation = useRef({ criteria: '', revision })
   useEffect(() => {
     if (lastNavigation.current.revision !== revision) lastNavigation.current = { criteria, revision }
     const navigate = !!plan && lastNavigation.current.criteria !== criteria
