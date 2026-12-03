@@ -42,17 +42,18 @@
 }
 
 [data-theme='dark'] {
-  --ink: #e6eee9;
+  --ink: #ECEFED;
   --muted: #b1c3ba;
-  --bg: #131d19;
-  --surface: #1d2b24;
-  --line: #40564a;
+  --bg: #0F1211;
+  --surface: #171B19;
+  --line: #2A302D;
   --green: #a3e4ba;
+  --lime: #C6F24E;
   --busy: #394740;
   --danger: #ffb6a8;
-  --accent-fill: #184a36;
-  --selected: #253b30;
-  --success: #294536;
+  --accent-fill: #252D29;
+  --selected: #252D29;
+  --success: #26342D;
   --own: #33486f;
   --on-own: #ebf1ff;
   --purity-0: #263d30;
@@ -62,7 +63,7 @@
   --purity-4: #a6d7ac;
   --past: #40564a80;
   --window: #284534;
-  --overlay: #131d19f2;
+  --overlay: #0F1211f2;
   --backdrop: #0b130dcc;
   --fuel-biomass: #59966d;
   --fuel-nuclear: #3a7453;
@@ -246,10 +247,10 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   z-index: 5;
 }
 .calendar-overlay .feedback { justify-content: center; text-align: center; }
-.calendar-day .calendar-grid { grid-template-columns: 54px 14px repeat(4, minmax(0, 1fr)); }
+.calendar-day .calendar-grid { grid-template-columns: 54px 34px repeat(4, minmax(0, 1fr)); }
 .calendar-day .time-heading { grid-column: span 2; }
-.calendar:not(.calendar-day) .day-track > .purity-strip { position: absolute; inset: 0 0 0 auto; width: 10px; }
-.calendar:not(.calendar-day) :is(.reservation, .window-outline) { inset-inline-end: 12px; }
+.calendar:not(.calendar-day) .day-track > .purity-strip { position: absolute; inset: 0 0 0 auto; width: 30px; }
+.calendar:not(.calendar-day) :is(.reservation, .window-outline) { inset-inline-end: 32px; }
 .block-time { display: block; font-weight: 400; }
 .purity-legend { padding: 0 18px 10px; font-size: .75rem; }
 .purity-strip { position: relative; z-index: 3; }
@@ -260,6 +261,8 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   position: absolute; inset-inline: 0; width: 100%; padding: 0; border: 0; border-radius: 0;
 }
 .purity-strip button:focus-visible { z-index: 1; outline-offset: 0; }
+.purity-value { display: block; color: var(--ink); background: var(--surface);
+  margin-inline: 1px; border-radius: 3px; font-size: .625rem; line-height: 1.4; font-weight: 700; }
 .purity-0 { background: var(--purity-0); }
 .purity-1 { background: var(--purity-1); }
 .purity-2 { background: var(--purity-2); }
@@ -294,9 +297,28 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   .day-picker button { display: grid; justify-items: center; padding: 3px 0; font-size: .75rem; }
   .day-picker [aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }
   .calendar-grid { grid-template-columns: 48px minmax(0, 1fr); }
-  .calendar-day .calendar-grid { grid-template-columns: 38px 12px repeat(4, minmax(0, 1fr)); }
+  .calendar-day .calendar-grid { grid-template-columns: 36px 29px repeat(4, minmax(0, 1fr)); }
   .calendar-day :is(.reservation, .window-outline) { font-size: .65rem; padding-inline: 3px; }
   .calendar-grid .desktop-day { display: none; }
+}
+
+.account-menu { position: relative; justify-self: end; z-index: 10; }
+.account-menu summary { list-style: none; display: grid; place-items: center; cursor: pointer;
+  width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%;
+  background: var(--selected); color: var(--ink); font-weight: 700; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-panel { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); width: min(230px, calc(100vw - 32px));
+  display: grid; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.account-panel strong { overflow-wrap: anywhere; }
+.account-panel select { width: 100%; }
+.account-panel button { justify-self: stretch; min-height: 44px; }
+.account-panel .login-button { justify-self: stretch; }
+.loading-skeleton { flex-basis: 100%; display: grid; gap: 8px; width: min(220px, 100%); }
+.loading-skeleton span { height: 14px; border-radius: 4px; background: var(--busy); }
+.loading-skeleton span:last-child { width: 70%; }
+@media (max-width: 719px) {
+  .header-layout { grid-template-columns: minmax(0, 1fr) auto; }
+  .header-layout nav { grid-row: 2; }
 }
 
 .header-account { justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -370,6 +392,9 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .hourly-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px;
   align-items: end; height: 125px; border-bottom: 1px solid var(--line); }
 .hourly-bars span { min-height: 1px; background: var(--green); }
+.charge-chart { overflow-x: auto; }
+.charge-chart .hourly-bars { position: relative; min-width: max(100%, 12rem); width: max-content; }
+.charge-average { position: absolute; inset-inline: 0; border-top: 2px dashed var(--ink); pointer-events: none; }
 .hourly-axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
 .hourly-values { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 4px; }
 .analytics-panel summary { cursor: pointer; }
@@ -399,9 +424,5 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .segmented { justify-self: stretch; }
 
 @media (max-width: 719px) {
-  .header-layout { grid-template-columns: minmax(0, 1fr); }
-  .header-layout nav { grid-row: 3; }
   .header-layout nav button { font-size: .72rem; }
-  .header-account { flex-direction: row; justify-content: space-between; align-items: center; justify-self: stretch; }
-  .header-actions { margin-inline-start: auto; }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLanguage } from '../i18n/language'
 
 export const tabs = {
@@ -16,6 +16,7 @@ export function Header({ active, onChange, username, onLogout }: {
 }) {
   const { t, language, setLanguage } = useLanguage()
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  const account = useRef<HTMLDetailsElement>(null)
 
   function toggleTheme() {
     const theme = dark ? 'light' : 'dark'
@@ -39,9 +40,15 @@ export function Header({ active, onChange, username, onLogout }: {
               onClick={() => onChange(tab)}>{t(tabs[tab])}</button>
           ))}
         </nav>
-        <div className="header-account">
-          {username && <span className="muted" title={username}>{username}</span>}
-          <div className="header-actions">
+        <details ref={account} className="account-menu" onKeyDown={(event) => {
+          if (event.key === 'Escape' && account.current?.open) {
+            account.current.open = false
+            account.current.querySelector('summary')?.focus()
+          }
+        }}>
+          <summary aria-label={t('account')}><span aria-hidden="true">{username?.[0]?.toLocaleUpperCase() ?? '○'}</span></summary>
+          <div className="account-panel">
+            <strong>{username ?? t('account')}</strong>
             <button type="button" className="theme-button" aria-pressed={dark} onClick={toggleTheme}>{t('darkMode')}</button>
             <label className="language-picker">
               <span className="sr-only">{t('language')}</span>
@@ -50,9 +57,13 @@ export function Header({ active, onChange, username, onLogout }: {
               </select>
             </label>
             <button className="login-button" type="button" aria-pressed={username ? undefined : active === 'login'}
-              onClick={username ? onLogout : () => onChange('login')}>{t(username ? 'signOut' : 'signIn')}</button>
+              onClick={() => {
+                if (account.current) account.current.open = false
+                if (username) onLogout()
+                else onChange('login')
+              }}>{t(username ? 'signOut' : 'signIn')}</button>
           </div>
-        </div>
+        </details>
       </div>
     </header>
   )

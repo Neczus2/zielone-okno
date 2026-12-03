@@ -71,7 +71,8 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 | `GET /api/charging-window?hours=3` | nie | 200, 400, 422, 502 |
 | `GET /api/charging-plan?hours&from&to` | nie | 200, 400, 502 |
 | `GET /api/forecast` | nie | 200, 502 |
-| `GET /api/analytics` | tak | 200, 401 |
+| `GET /api/analytics?period=30\|all` | tak | 200, 400, 401 |
+| `GET /api/chargers/availability?from&to` | opcjonalny | 200, 400, 401 |
 | `GET /api/chargers?from&to` (pole `available`, gdy podano zakres) | nie | 200, 400 |
 | `GET /api/chargers/:id/availability?from&to` (z tokenem oznacza własne) | opcjonalny | 200, 400, 401, 404 |
 | `GET /api/reservations` | tak | 200, 401 |
@@ -82,7 +83,9 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
 - `charging-plan` szuka wolnego okna w zakresie do 24 godzin i zwraca `{ plan, reason, forecastUntil }`. Pełną 25-godzinną dobę frontend sprawdza w dwóch nakładających się zakresach.
 - `forecast` zwraca `{ slots: [{ start, end, cleanPercentage }] }` dla trzech dni londyńskich.
-- `analytics` zwraca `{ period, mine, station }` dla rezerwacji zaczynających się w okresie od 30 dni wstecz do 30 dni naprzód. Statystyki stacji są zbiorcze, a godziny doby liczone w Londynie.
+- `analytics` zwraca `{ count, hours, cleanPercentage, charges }` dla własnych zakończonych rezerwacji. Domyślne `period=30` ogranicza wynik do ostatnich 30 dni, a `period=all` obejmuje całą historię.
+- `chargers/availability` zwraca listę stanowisk, każde z tablicą `reservations`, w jednym zapytaniu.
+- Poprawna prognoza jest przechowywana w pamięci instancji API przez 10 minut. Równoległe żądania współdzielą pobranie.
 - `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
 - Rejestracja i logowanie zwracają `{ token, user: { id, username } }`.
 - Lista własnych rezerwacji zwraca `{ reservations: [{ id, chargerId, chargerName, startsAt, endsAt }] }`. Utworzenie zwraca `{ reservation: { id, chargerId, startsAt, endsAt } }`, a usunięcie zwraca `204` bez treści.

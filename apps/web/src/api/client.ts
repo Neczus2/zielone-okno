@@ -95,6 +95,12 @@ export function getAvailability(chargerId: string, range: Range, signal: AbortSi
   )
 }
 
+export function getStationAvailability(range: Range, signal: AbortSignal, token?: string) {
+  return request<{ chargers: (Charger & { reservations: Reservation[] })[] }>('/api/chargers/availability', {
+    signal, params: range, token,
+  })
+}
+
 export function login(body: Credentials) {
   return request<Session>('/api/auth/login', { method: 'POST', body })
 }
@@ -115,8 +121,8 @@ export function getReservations(token: string, signal: AbortSignal) {
   return request<{ reservations: SavedReservation[] }>('/api/reservations', { signal, token })
 }
 
-export function getAnalytics(token: string, signal: AbortSignal) {
-  return request<Analytics>('/api/analytics', { token, signal })
+export function getAnalytics(token: string, period: '30' | 'all', signal: AbortSignal) {
+  return request<Analytics>('/api/analytics', { token, params: { period }, signal })
 }
 
 export function createReservation(token: string, body: { chargerId: string; startsAt: string; hours: number }) {

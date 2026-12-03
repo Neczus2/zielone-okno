@@ -1,7 +1,7 @@
 import { useLanguage } from '../i18n/language'
 import { useCallback, useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
-import { ApiError, getAvailability, getChargers, getChargingWindow, getForecast } from '../api/client'
+import { ApiError, getChargers, getChargingWindow, getForecast, getStationAvailability } from '../api/client'
 import type { Booking, ChargingPlan } from '../api/types'
 import { BestWindowCard } from '../components/BestWindowCard'
 import { BookingDialog } from '../components/BookingDialog'
@@ -20,7 +20,7 @@ type Props = {
 }
 
 export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired }: Props) {
-  const { t, locale, errorText } = useLanguage()
+  const { t, locale } = useLanguage()
   const [hours, setHours] = useState(booking?.hours ?? 3)
   const [selectedChargerId, setSelectedChargerId] = useState(booking?.chargerId)
   const [weekOffset, setWeekOffset] = useState(() => {
@@ -45,7 +45,8 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   const from = firstDay.toJSDate().toISOString()
   const to = firstDay.plus({ days: count }).toJSDate().toISOString()
 
-  const chargerList = useRequest(getChargers)
+  const loadAvailability = useCallback((signal: AbortSignal) => getStationAvailability({ from, to }, signal, token), [from, to, token])
+  const availability = useRequest(loadAvailability)
   const forecast = useRequest(getForecast)
   const loadWindow = useCallback((signal: AbortSignal) => getChargingWindow(hours, signal), [hours])
   const bestWindow = useRequest(loadWindow)
@@ -57,23 +58,14 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   ), [start, end])
   const windowChargers = useRequest(start && end ? loadWindowChargers : null)
 
-  const chargers = chargerList.data?.chargers.map((charger) => ({
+  const chargers = availability.data?.chargers.map((charger) => ({
     ...charger,
     available: windowChargers.data?.chargers.find(({ id }) => id === charger.id)?.available,
   })) ?? []
   const charger = chargers.find(({ id }) => id === selectedChargerId) ?? chargers[0]
   const quickBookingCharger = dayMode ? chargers.find(({ available }) => available) ?? charger : charger
   const chargerId = charger?.id
-  const ids = dayMode ? chargers.map(({ id }) => id).join(',') : chargerId
-
-  const loadAvailability = useCallback(async (signal: AbortSignal) => {
-    const results = await Promise.all(ids!.split(',').map(async (id) => {
-      const { reservations } = await getAvailability(id, { from, to }, signal, token)
-      return [id, reservations] as const
-    }))
-    return Object.fromEntries(results)
-  }, [ids, from, to, token])
-  const availability = useRequest(ids ? loadAvailability : null)
+  const reservations = availability.data && Object.fromEntries(availability.data.chargers.map(({ id, reservations }) => [id, reservations]))
 
   useEffect(() => {
     if (token && availability.error instanceof ApiError && availability.error.status === 401) onExpired(token)
@@ -140,14 +132,6 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
           </div>
           {!dayMode && <section aria-labelledby="chargers-title" className="charger-section">
             <h2 id="chargers-title">{t('chargers')}</h2>
-            {chargerList.loading && <p role="status">{t('chargerLoading')}</p>}
-            {chargerList.error && (
-              <div className="feedback" role="status">
-                <p>{errorText(chargerList.error)}</p>
-                <button type="button" onClick={chargerList.retry}>{t('retry')}</button>
-              </div>
-            )}
-            {chargerList.data && !chargers.length && <p>{t('chargersEmpty')}</p>}
             <ChargerCards chargers={chargers} selectedId={chargerId} onSelect={setSelectedChargerId} />
             {windowChargers.error && (
               <div className="feedback" role="status">
@@ -166,10 +150,10 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
             chargerId={chargerId} chargerName={dayMode ? undefined : charger?.name}
             window={window} windowLoading={!planning && bestWindow.loading}
             forecast={forecast.data?.slots ?? []}
-            dayChargers={dayMode ? chargers : undefined} dayReservations={dayMode ? availability.data : undefined}
-            reservations={chargerId ? availability.data?.[chargerId] : undefined}
-            loading={availability.loading || chargerList.loading}
-            error={availability.error ?? chargerList.error} retry={chargerList.error ? chargerList.retry : availability.retry}
+            dayChargers={dayMode ? chargers : undefined} dayReservations={dayMode ? reservations : undefined}
+            reservations={chargerId ? reservations?.[chargerId] : undefined}
+            loading={availability.loading}
+            error={availability.error} retry={availability.retry}
             onBook={selectTime} />
         </div>
       </div>

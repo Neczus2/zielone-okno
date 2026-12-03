@@ -166,6 +166,7 @@ export function WeekCalendar(props: Props) {
         {(props.loading || props.error || (dayMode ? !props.dayReservations : !reservations)) && (
           <div className="calendar-overlay">
             <div className="feedback" role="status">
+              {props.loading && <div className="loading-skeleton" aria-hidden="true"><span /><span /><span /></div>}
               <p>{props.loading ? t('availabilityLoading') : props.error ? errorText(props.error) : t('availabilityMissing')}</p>
               {props.error && <button type="button" onClick={props.retry}>{t('retry')}</button>}
             </div>

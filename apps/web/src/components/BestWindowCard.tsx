@@ -16,7 +16,10 @@ export function BestWindowCard({ data, error, loading, retry, onBook, canBook }:
   return (
     <section className="best-window" aria-labelledby="best-window-title">
       <h2 id="best-window-title">{t('cleanestWindow')}</h2>
-      {loading && <p role="status">{t('windowLoading')}</p>}
+      {loading && <div role="status">
+        <p>{t('windowLoading')}</p>
+        <div className="loading-skeleton" aria-hidden="true"><span /><span /></div>
+      </div>}
       {error instanceof ApiError && error.status === 422 ? (
         <p role="status">{t('windowUnavailable')}</p>
       ) : error && (

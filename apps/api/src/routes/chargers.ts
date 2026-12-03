@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { ApiError } from '../errors.js'
 import { optionalAuth } from '../middleware/auth.js'
-import { listChargerAvailability, listChargers } from '../services/chargers.js'
+import { listChargerAvailability, listChargers, listStationAvailability } from '../services/chargers.js'
 import { rangeMessage, rangeSchema } from '../validation.js'
 
 export const chargersRouter = Router()
@@ -33,4 +33,11 @@ chargersRouter.get('/:id/availability', optionalAuth, async (request, response) 
   const userId: string | undefined = response.locals.userId
   const reservations = await listChargerAvailability(id.data, range.data, userId)
   response.json({ reservations })
+})
+
+chargersRouter.get('/availability', optionalAuth, async (request, response) => {
+  const range = rangeSchema.safeParse(request.query)
+  if (!range.success) throw new ApiError(400, 'VALIDATION_ERROR', rangeMessage)
+  const userId: string | undefined = response.locals.userId
+  response.json({ chargers: await listStationAvailability(range.data, userId) })
 })

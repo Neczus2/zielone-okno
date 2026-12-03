@@ -23,7 +23,9 @@ app.use('/api/chargers', chargersRouter)
 app.use('/api/reservations', reservationsRouter)
 app.get('/api/analytics', requireAuth, async (_request, response) => {
   const userId: string = response.locals.userId
-  response.json(await getAnalytics(userId, DateTime.now()))
+  const period = _request.query.period ?? '30'
+  if (period !== '30' && period !== 'all') throw new ApiError(400, 'VALIDATION_ERROR', 'Nieprawidłowy okres analityki.')
+  response.json(await getAnalytics(userId, DateTime.now(), period))
 })
 app.use('/api', energyRouter)
 

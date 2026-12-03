@@ -33,6 +33,9 @@ export function PurityStrip({ day, slots }: { day: DateTime; slots: ForecastSlot
             const next = index + (event.key === 'ArrowDown' ? 1 : -1)
             event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
           }}>
+          {DateTime.fromISO(start).minute === 0 && <span className="purity-value" aria-hidden="true">
+            {Math.round(cleanPercentage)}%
+          </span>}
           {detail === label && <span className="purity-tooltip" aria-hidden="true">{label}</span>}
         </button>
       })}
