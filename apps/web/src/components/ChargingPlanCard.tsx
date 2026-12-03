@@ -1,5 +1,5 @@
 import { useLanguage } from '../i18n/language'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { getChargingPlan } from '../api/client'
 import type { Booking, ChargingPlan } from '../api/types'
@@ -7,7 +7,7 @@ import { useRequest } from '../hooks/useRequest'
 
 export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
   today: DateTime; hours: number; revision: number; onBook: (booking: Booking) => void
-  onPlan: (plan: ChargingPlan['plan']) => void
+  onPlan: (plan: ChargingPlan['plan'], navigate: boolean) => void
 }) {
   const { t, locale, errorText } = useLanguage()
   const [offset, setOffset] = useState(0)
@@ -26,9 +26,17 @@ export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
     return getChargingPlan(hours, { from: from!, to: to! }, signal)
   }, [from, to, hours, revision])
   const valid = !!from && !!to && from < to
-  const { data, error, loading, retry } = useRequest(valid ? load : null)
+  const tooShort = valid && Date.parse(to) - Math.max(Date.parse(from), Date.now()) < hours * 3600000
+  const { data, error, loading, retry } = useRequest(valid && !tooShort ? load : null)
   const plan = data?.plan ?? null
-  useEffect(() => { onPlan(plan) }, [onPlan, plan])
+  const criteria = `${offset}/${fromTime}/${toTime}/${hours}`
+  const lastNavigation = useRef({ criteria, revision })
+  useEffect(() => {
+    if (lastNavigation.current.revision !== revision) lastNavigation.current = { criteria, revision }
+    const navigate = !!plan && lastNavigation.current.criteria !== criteria
+    if (navigate) lastNavigation.current = { criteria, revision }
+    onPlan(plan, navigate)
+  }, [criteria, revision, onPlan, plan])
   const time = (iso: string) => DateTime.fromISO(iso).setLocale(locale).toFormat('ccc, d MMM, HH:mm')
 
   return (
@@ -44,6 +52,7 @@ export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
         <label>{t('toTime')} <input type="time" value={toTime} onChange={(event) => setToTime(event.target.value)} /></label>
       </div>
       {!valid && <p role="alert">{t('invalidTimeRange')}</p>}
+      {tooShort && <p role="status">{t('planRangeTooShort')}</p>}
       {loading && <p role="status">{t('planLoading')}</p>}
       {error && <div className="feedback"><p role="alert">{errorText(error)}</p><button onClick={retry}>{t('retry')}</button></div>}
       {data?.reason === 'NO_FORECAST' && <p role="status">{t('planNoForecast')}</p>}

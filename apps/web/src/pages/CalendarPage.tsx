@@ -97,9 +97,9 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     }
   }
 
-  const showPlan = useCallback((next: ChargingPlan['plan']) => {
+  const showPlan = useCallback((next: ChargingPlan['plan'], navigate: boolean) => {
     setPlan(next)
-    if (next) {
+    if (next && navigate) {
       const day = DateTime.fromISO(next.start).startOf('day')
       const offset = Math.max(0, Math.round(day.diff(DateTime.local().startOf('day'), 'days').days))
       setDayOffset(offset)
@@ -122,50 +122,57 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
         name: success.name, start: successStart.toFormat('ccc, d MMM, HH:mm'),
         end: successEnd.toFormat(successStart.hasSame(successEnd, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm'),
       })}</p>}
-      {!dayMode && <section aria-labelledby="chargers-title" className="charger-section">
-        <h2 id="chargers-title">{t('chargers')}</h2>
-        {chargerList.loading && <p role="status">{t('chargerLoading')}</p>}
-        {chargerList.error && (
-          <div className="feedback" role="status">
-            <p>{errorText(chargerList.error)}</p>
-            <button type="button" onClick={chargerList.retry}>{t('retry')}</button>
+      <div className="calendar-layout">
+        <div className="calendar-planner">
+          <DurationPicker hours={hours} onChange={setHours} />
+          <div className="segmented">
+            <button type="button" aria-pressed={!planning} onClick={() => setPlanning(false)}>{t('nextDays')}</button>
+            <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>{t('planSlot')}</button>
           </div>
-        )}
-        {chargerList.data && !chargers.length && <p>{t('chargersEmpty')}</p>}
-        <ChargerCards chargers={chargers} selectedId={chargerId} onSelect={setSelectedChargerId} />
-        {windowChargers.error && (
-          <div className="feedback" role="status">
-            <p>{t('windowChargerError')}</p>
-            <button type="button" onClick={windowChargers.retry}>{t('retry')}</button>
+          {planning ? <ChargingPlanCard today={now.startOf('day')} hours={hours} revision={planRevision} onBook={book} onPlan={showPlan} />
+            : <BestWindowCard {...bestWindow} canBook={!!quickBookingCharger}
+              onBook={(startsAt) => selectTime(startsAt, quickBookingCharger?.id)} />}
+        </div>
+        <div className="calendar-schedule">
+          <div className="segmented">
+            <button type="button" aria-pressed={dayMode} onClick={() => setDayMode(true)}>{t('dayView')}</button>
+            <button type="button" aria-pressed={!dayMode} onClick={() => setDayMode(false)}>{t('weekView')}</button>
           </div>
-        )}
-      </section>}
-      <DurationPicker hours={hours} onChange={setHours} />
-      <div className="action-group">
-        <button type="button" aria-pressed={!planning} onClick={() => setPlanning(false)}>{t('nextDays')}</button>
-        <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>{t('planSlot')}</button>
+          {!dayMode && <section aria-labelledby="chargers-title" className="charger-section">
+            <h2 id="chargers-title">{t('chargers')}</h2>
+            {chargerList.loading && <p role="status">{t('chargerLoading')}</p>}
+            {chargerList.error && (
+              <div className="feedback" role="status">
+                <p>{errorText(chargerList.error)}</p>
+                <button type="button" onClick={chargerList.retry}>{t('retry')}</button>
+              </div>
+            )}
+            {chargerList.data && !chargers.length && <p>{t('chargersEmpty')}</p>}
+            <ChargerCards chargers={chargers} selectedId={chargerId} onSelect={setSelectedChargerId} />
+            {windowChargers.error && (
+              <div className="feedback" role="status">
+                <p>{t('windowChargerError')}</p>
+                <button type="button" onClick={windowChargers.retry}>{t('retry')}</button>
+              </div>
+            )}
+          </section>}
+          <WeekCalendar days={days} now={now} mobileDay={dayMode ? 0 : mobileDay}
+            onDayChange={(index) => setSelectedDay({ view, index })}
+            weekOffset={dayMode ? dayOffset : weekOffset} onWeekChange={(offset) => {
+              setSelectedDay(undefined)
+              if (dayMode) setDayOffset(offset)
+              else setWeekOffset(offset)
+            }}
+            chargerId={chargerId} chargerName={dayMode ? undefined : charger?.name}
+            window={window} windowLoading={!planning && bestWindow.loading}
+            forecast={forecast.data?.slots ?? []}
+            dayChargers={dayMode ? chargers : undefined} dayReservations={dayMode ? availability.data : undefined}
+            reservations={chargerId ? availability.data?.[chargerId] : undefined}
+            loading={availability.loading || chargerList.loading}
+            error={availability.error ?? chargerList.error} retry={chargerList.error ? chargerList.retry : availability.retry}
+            onBook={selectTime} />
+        </div>
       </div>
-      {planning ? <ChargingPlanCard today={now.startOf('day')} hours={hours} revision={planRevision} onBook={book} onPlan={showPlan} />
-        : <BestWindowCard {...bestWindow} canBook={!!quickBookingCharger}
-          onBook={(startsAt) => selectTime(startsAt, quickBookingCharger?.id)} />}
-      <div className="action-group">
-        <button type="button" aria-pressed={dayMode} onClick={() => setDayMode(true)}>{t('dayView')}</button>
-        <button type="button" aria-pressed={!dayMode} onClick={() => setDayMode(false)}>{t('weekView')}</button>
-      </div>
-      <WeekCalendar days={days} now={now} mobileDay={dayMode ? 0 : mobileDay}
-        onDayChange={(index) => setSelectedDay({ view, index })}
-        weekOffset={dayMode ? dayOffset : weekOffset} onWeekChange={(offset) => {
-          setSelectedDay(undefined)
-          if (dayMode) setDayOffset(offset)
-          else setWeekOffset(offset)
-        }}
-        chargerName={dayMode ? undefined : charger?.name} window={window} windowLoading={!planning && bestWindow.loading}
-        forecast={forecast.data?.slots ?? []}
-        dayChargers={dayMode ? chargers : undefined} dayReservations={dayMode ? availability.data : undefined}
-        reservations={chargerId ? availability.data?.[chargerId] : undefined}
-        loading={availability.loading || chargerList.loading}
-        error={availability.error ?? chargerList.error} retry={chargerList.error ? chargerList.retry : availability.retry}
-        onBook={selectTime} />
       {token && booking && (
         <BookingDialog booking={booking} token={token} onClose={onCloseBooking}
           onConflict={refreshAvailability} onExpired={onExpired} onSuccess={(startsAt, endsAt) => {

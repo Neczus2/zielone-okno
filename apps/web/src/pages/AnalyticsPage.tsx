@@ -30,6 +30,7 @@ export function AnalyticsPage({ token, onLogin, onExpired }: {
   }, [error, token, onExpired])
 
   const date = (value: string, zone: string) => DateTime.fromISO(value, { zone, locale }).toFormat('d MMM yyyy')
+  const maxHourly = Math.max(1, ...(data?.station.hourly.map(({ hours }) => hours) ?? []))
 
   return <main className="shell content-page">
     <h1>{t('analytics')}</h1>
@@ -56,7 +57,20 @@ export function AnalyticsPage({ token, onLogin, onExpired }: {
           <HoursChart values={data.station.chargers.map(({ chargerName, ...item }) => ({ ...item, label: chargerName }))} />
         </section>
         <section className="analytics-panel"><h2>{t('londonHourly')}</h2>
-          <HoursChart values={data.station.hourly.map(({ hour, hours }) => ({ label: `${String(hour).padStart(2, '0')}:00`, hours }))} />
+          <div className="hourly-bars" aria-hidden="true">
+            {data.station.hourly.map(({ hour, hours }) => (
+              <span key={hour} style={{ height: `${hours / maxHourly * 100}%` }} />
+            ))}
+          </div>
+          <div className="hourly-axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+          <details>
+            <summary>{t('hourlyValues')}</summary>
+            <ul className="hourly-values">
+              {data.station.hourly.map(({ hour, hours }) => (
+                <li key={hour}>{String(hour).padStart(2, '0')}:00 · {number.format(hours)} h</li>
+              ))}
+            </ul>
+          </details>
         </section>
       </div> : <p>{t('stationEmpty')}</p>}
     </>}

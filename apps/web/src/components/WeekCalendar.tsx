@@ -17,6 +17,7 @@ type Props = {
   weekOffset: number
   onWeekChange: (week: number) => void
   chargerName?: string
+  chargerId?: string
   window?: { start: string; end: string; chargerId?: string }
   forecast: ForecastSlot[]
   dayChargers?: Charger[]
@@ -33,6 +34,7 @@ export function WeekCalendar(props: Props) {
   const { t, errorText } = useLanguage()
   const { days, now, mobileDay, window, windowLoading, reservations } = props
   const dayMode = props.dayChargers !== undefined
+  const windowChargerId = window?.chargerId ?? props.dayChargers?.find(({ available }) => available)?.id
   const columns = props.dayChargers
     ? props.dayChargers.map((charger) => ({ day: days[0], charger }))
     : days.map((day) => ({ day, charger: undefined }))
@@ -110,8 +112,8 @@ export function WeekCalendar(props: Props) {
             {dayMode && <PurityStrip key={firstDay} day={days[0]} slots={props.forecast} />}
             {columns.map(({ day, charger }, index) => {
               const busy = charger ? props.dayReservations?.[charger.id] : reservations
-              const hasWindow = window && (window.chargerId ? window.chargerId === charger?.id || !dayMode
-                : !dayMode || charger?.available)
+              const hasWindow = window && (dayMode ? windowChargerId === charger?.id
+                : !window.chargerId || window.chargerId === props.chargerId)
               const best = hasWindow && getSegment(window.start, window.end, day)
               const overlap = window && busy?.some((reservation) =>
                 Date.parse(reservation.startsAt) < Date.parse(window.end)
