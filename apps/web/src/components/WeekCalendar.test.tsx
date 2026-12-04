@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { DateTime } from 'luxon'
 import { expect, it, vi } from 'vitest'
@@ -16,4 +16,9 @@ it('pokazuje plan w tygodniu tylko na rekomendowanym stanowisku', () => {
   expect(screen.getAllByText('Najlepszy wolny termin')).toHaveLength(1)
   rerender(<WeekCalendar {...props} chargerId="b" />)
   expect(screen.getAllByText('Najlepszy wolny termin')).toHaveLength(2)
+  const retryForecast = vi.fn()
+  rerender(<WeekCalendar {...props} forecastError={new Error()} retryForecast={retryForecast} />)
+  expect(screen.getByText('Nie udało się pobrać prognozy.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  expect(retryForecast).toHaveBeenCalledOnce()
 })

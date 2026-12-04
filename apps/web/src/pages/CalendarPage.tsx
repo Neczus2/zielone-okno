@@ -168,7 +168,8 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
             }}
             chargerId={chargerId} chargerName={dayMode ? undefined : charger?.name}
             window={window} windowLoading={!planning && bestWindow.loading}
-            forecast={forecast.data?.slots ?? []}
+            forecast={forecast.data?.slots ?? []} forecastLoading={forecast.loading || forecast.refreshing}
+            forecastError={forecast.error} retryForecast={forecast.retry}
             dayChargers={dayMode ? chargers : undefined} dayReservations={dayMode ? reservations : undefined}
             reservations={chargerId ? reservations?.[chargerId] : undefined}
             loading={availability.loading || availability.refreshing}

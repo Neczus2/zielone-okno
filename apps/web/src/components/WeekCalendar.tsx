@@ -24,6 +24,9 @@ type Props = {
   chargerId?: string
   window?: { start: string; end: string; chargerId?: string }
   forecast: ForecastSlot[]
+  forecastLoading?: boolean
+  forecastError?: Error
+  retryForecast?: () => void
   dayChargers?: Charger[]
   dayReservations?: Record<string, Reservation[]>
   windowLoading: boolean
@@ -72,6 +75,9 @@ export function WeekCalendar(props: Props) {
   }, [dayMode, firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay, windowLoading])
 
   const forecastEnd = now.startOf('day').plus({ days: 3 })
+  const forecastDay = days[mobileDay]
+  const hasForecast = props.forecast.some(({ start, end }) =>
+    Date.parse(start) < forecastDay.plus({ days: 1 }).toMillis() && Date.parse(end) > forecastDay.toMillis())
   const lastDay = days[days.length - 1]
 
   return (
@@ -104,6 +110,12 @@ export function WeekCalendar(props: Props) {
         {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
         <li><span className="purity-missing" />{t('noForecast')}</li>
       </ul>
+      {props.forecastLoading ? <p role="status">{t('forecastLoading')}</p> : props.forecastError ? (
+        <div className="feedback" role="status">
+          <p>{t('forecastError')}</p>
+          <button type="button" onClick={props.retryForecast}>{t('retry')}</button>
+        </div>
+      ) : !hasForecast && <p role="status">{t('noForecastForDay')}</p>}
       {!dayMode && <div className="day-picker" role="group" aria-label={t('calendarDay')}>
         {days.map((day, index) => (
           <button type="button" key={day.toISODate()} aria-pressed={mobileDay === index}
