@@ -71,7 +71,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 | `GET /api/charging-window?hours=3` | nie | 200, 400, 422, 502 |
 | `GET /api/charging-plan?hours&from&to` | nie | 200, 400, 502 |
 | `GET /api/forecast` | nie | 200, 502 |
-| `GET /api/analytics?period=30\|all` | tak | 200, 400, 401 |
+| `GET /api/analytics?period=3\|7\|14\|30\|all` | tak | 200, 400, 401 |
 | `GET /api/chargers/availability?from&to` | opcjonalny | 200, 400, 401 |
 | `GET /api/chargers?from&to` (pole `available`, gdy podano zakres) | nie | 200, 400 |
 | `GET /api/chargers/:id/availability?from&to` (z tokenem oznacza własne) | opcjonalny | 200, 400, 401, 404 |
@@ -83,7 +83,8 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - `charging-window` zwraca `{ hours, start, end, cleanPercentage, availableSlots, expectedSlots }`. Liczniki obejmują jutro i pojutrze.
 - `charging-plan` szuka wolnego okna w zakresie do 24 godzin i zwraca `{ plan, reason, forecastUntil }`. Pełną 25-godzinną dobę frontend sprawdza w dwóch nakładających się zakresach.
 - `forecast` zwraca `{ slots: [{ start, end, cleanPercentage }] }` dla trzech dni londyńskich.
-- `analytics` zwraca `{ count, hours, cleanPercentage, charges }` dla własnych zakończonych rezerwacji. Domyślne `period=30` ogranicza wynik do ostatnich 30 dni, a `period=all` obejmuje całą historię.
+- `analytics` zwraca `{ count, hours, cleanPercentage, cleanCount, measuredCount, charges: [{ startsAt, hours, cleanPercentage }] }` dla własnych zakończonych rezerwacji. Okresy 3, 7, 14 i 30 dni liczymy wstecz od chwili zapytania. Domyślnie jest to 30 dni, a `all` obejmuje całą historię.
+- Średnia jest ważona czasem. `measuredCount` liczy ładowania z zapisaną prognozą, a `cleanCount` te z nich, które miały co najmniej 60% czystej energii. W historii ładowania bez prognozy mają `cleanPercentage: null`.
 - `chargers/availability` zwraca listę stanowisk, każde z tablicą `reservations`, w jednym zapytaniu.
 - Poprawna prognoza jest przechowywana w pamięci instancji API przez 10 minut. Równoległe żądania współdzielą pobranie.
 - `chargers` zwraca `{ chargers: [{ id, name, location }] }`. Pole `available` jest dodawane przy podaniu obu granic zakresu.
@@ -107,6 +108,7 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Gość przechodzi do logowania z fokusem na nazwie użytkownika. Po anulowaniu fokus wraca do przycisku lub siatki, a po udanym zapisie trafia na komunikat.
 - Czytelne komunikaty błędów, np. o zajętym terminie.
 - Widok miksu: 3 dni, wskazany najczystszy.
+- Analityka pokazuje godziny według lokalnej daty startu ładowania. W krótkich okresach słupek oznacza dzień, a w całej historii tydzień od poniedziałku. Puste okresy pozostają na osi, a pod wykresem jest rozwijana tabela ładowań.
 - Kolory interfejsu pochodzą ze zmiennych CSS. Przełącznik w nagłówku zapamiętuje motyw, a domyślnie działa wybór systemowy.
 - „Moje rezerwacje” pozwalają pobrać trwające i nadchodzące terminy w pliku .ics.
 - Przełącznik PL/EN aktualizuje język dokumentu, formaty dat i liczb oraz teksty eksportu iCalendar. Frontend tłumaczy błędy API według kodu i statusu.
