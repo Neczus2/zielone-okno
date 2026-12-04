@@ -1,13 +1,25 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { DateTime } from 'luxon'
+import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
+import { getDaySlots } from '../calendar/segments'
 import { BookingDialog } from './BookingDialog'
 
 const booking = { chargerId: 'stacja-a', chargerName: 'A', startsAt: '2026-12-02T11:00:00+01:00', hours: 2 }
+const day = DateTime.fromISO('2026-12-02')
+const starts = getDaySlots(day)
+const bay = { id: 'stacja-a', name: 'A', location: 'London', reservations: [] }
 
-function open(startsAt = booking.startsAt, reservations = [] as import('../api/types').Reservation[]) {
-  const callbacks = { onClose: vi.fn(), onSuccess: vi.fn(), onConflict: vi.fn(), onChooseAnother: vi.fn(), onExpired: vi.fn() }
-  render(<BookingDialog booking={{ ...booking, startsAt }} token="token-testowy" reservations={reservations} {...callbacks} />)
+function open(overrides: Partial<React.ComponentProps<typeof BookingDialog>> = {}) {
+  const callbacks = { onClose: vi.fn(), onSuccess: vi.fn(), onConflict: vi.fn(), onExpired: vi.fn(), onLogin: vi.fn() }
+  function Panel() {
+    const [selection, setSelection] = useState(overrides.booking ?? booking)
+    return <BookingDialog day={day} starts={starts} chargers={[bay]} forecast={[]} token="token-testowy"
+      availabilityLoading={false} retryAvailability={vi.fn()} {...callbacks} {...overrides}
+      booking={selection} preferredHours={selection.hours} onChange={(next) => setSelection(next)} />
+  }
+  render(<Panel />)
   return callbacks
 }
 
@@ -21,41 +33,39 @@ it.each([['00', '10:00'], ['30', '10:30']])('wysyła start :%s w UTC i zgłasza 
   })
   vi.stubGlobal('fetch', fetcher)
   const { onSuccess } = open()
-  if (minute === '30') await userEvent.selectOptions(screen.getByLabelText('Początek ładowania'), '30')
+  if (minute === '30') {
+    await userEvent.selectOptions(screen.getByLabelText('Początek ładowania'), screen.getByRole('option', { name: '11:30' }))
+  }
   await userEvent.click(screen.getByRole('button', { name: 'Zarezerwuj' }))
   expect(fetcher).toHaveBeenCalledOnce()
-  expect(onSuccess).toHaveBeenCalledWith(`2026-12-02T${utcTime}:00Z`, `2026-12-02T12:${minute}:00Z`)
+  expect(onSuccess).toHaveBeenCalledWith(
+    { ...booking, startsAt: `2026-12-02T${utcTime}:00Z` }, `2026-12-02T12:${minute}:00Z`,
+  )
 })
 
-it('przy konflikcie odświeża dostępność i zostawia dialog otwarty', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({}, { status: 409 })))
-  const { onConflict, onChooseAnother } = open()
-  await userEvent.click(screen.getByRole('button', { name: 'Zarezerwuj' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Ten termin jest już zajęty. Wybierz inny.')
-  expect(onConflict).toHaveBeenCalledOnce()
-  expect(screen.getByRole('dialog')).toHaveAttribute('open')
-  await userEvent.click(screen.getByRole('button', { name: 'Wybierz inny termin' }))
-  expect(onChooseAnother).toHaveBeenCalledWith('2026-12-02T10:00:00.000Z')
-})
-
-it('po 409 blokuje odrzuconą minutę i pozwala zarezerwować drugą', async () => {
+it('po 409 zachowuje wybór i pozwala zmienić samą długość', async () => {
   const fetcher = vi.fn()
     .mockResolvedValueOnce(Response.json({}, { status: 409 }))
     .mockResolvedValueOnce(Response.json({ reservation: {} }, { status: 201 }))
   vi.stubGlobal('fetch', fetcher)
-  const { onSuccess } = open()
+  const { onSuccess, onConflict } = open()
   const submit = screen.getByRole('button', { name: 'Zarezerwuj' })
   await userEvent.click(submit)
-  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ten termin jest już zajęty.')
+  expect(onConflict).toHaveBeenCalledOnce()
+  expect(screen.getByRole('dialog')).toHaveAttribute('open')
+  expect(screen.getByRole('button', { name: 'Stanowisko A' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('option', { name: '11:00' })).toHaveProperty('selected', true)
+  expect(screen.getByRole('radio', { name: '2 h' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: '2 h' })).toBeDisabled()
   expect(submit).toBeDisabled()
-  expect(screen.getByRole('option', { name: '11:00' })).toBeDisabled()
-  await userEvent.click(submit)
-  expect(fetcher).toHaveBeenCalledOnce()
 
-  await userEvent.selectOptions(screen.getByLabelText('Początek ładowania'), '30')
+  await userEvent.click(screen.getByText('1 h'))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await userEvent.click(submit)
-  expect(onSuccess).toHaveBeenCalledWith('2026-12-02T10:30:00Z', '2026-12-02T12:30:00Z')
+  expect(onSuccess).toHaveBeenCalledWith(
+    { ...booking, startsAt: '2026-12-02T10:00:00Z', hours: 1 }, '2026-12-02T11:00:00Z',
+  )
 })
 
 it('zgłasza wygaśnięcie sesji z użytym tokenem', async () => {
@@ -65,10 +75,20 @@ it('zgłasza wygaśnięcie sesji z użytym tokenem', async () => {
   expect(onExpired).toHaveBeenCalledExactlyOnceWith('token-testowy')
 })
 
-it('wyłącza start, gdy koniec przedziału wchodzi na inną rezerwację', () => {
-  open(booking.startsAt, [{ startsAt: '2026-12-02T12:00:00Z', endsAt: '2026-12-02T13:00:00Z', isOwn: false }])
-  expect(screen.getByRole('option', { name: '11:00' })).toBeEnabled()
-  expect(screen.getByRole('option', { name: '11:30' })).toBeDisabled()
+it('wyjaśnia wyłączone stanowisko, start i długość', () => {
+  open({ chargers: [
+    { ...bay, reservations: [{ startsAt: '2026-12-02T12:00Z', endsAt: '2026-12-02T13:00Z', isOwn: false }] },
+    { id: 'b', name: 'B', location: 'London', reservations: [
+      { startsAt: '2026-12-01T23:00Z', endsAt: '2026-12-03T02:00Z', isOwn: false },
+    ] },
+  ] })
+  expect(screen.getByRole('button', { name: 'Stanowisko B' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Stanowisko B' })).toHaveAccessibleDescription(/Brak wolnej godziny/)
+  expect(screen.getByRole('option', { name: '11:30' })).toBeEnabled()
+  expect(screen.getByRole('option', { name: /12:30 · Za mało wolnego czasu/ })).toBeDisabled()
+  expect(screen.getByRole('radio', { name: '2 h' })).toBeEnabled()
+  expect(screen.getByRole('radio', { name: '3 h' })).toBeDisabled()
+  expect(screen.getByRole('radio', { name: '3 h' })).toHaveAccessibleDescription(/Stanowisko zajęte/)
 })
 
 it('blokuje kolejne wysłanie podczas zapisu', async () => {
@@ -88,9 +108,25 @@ it('blokuje kolejne wysłanie podczas zapisu', async () => {
 it('blokuje wysłanie terminu z przeszłości', async () => {
   const fetcher = vi.fn()
   vi.stubGlobal('fetch', fetcher)
-  open('2026-11-30T11:00:00+01:00')
+  open({ booking: { ...booking, startsAt: '2026-11-30T11:00:00+01:00' } })
   const button = screen.getByRole('button', { name: 'Zarezerwuj' })
   expect(button).toBeDisabled()
+  expect(button).toHaveAccessibleDescription(/w przeszłości/)
   await userEvent.click(button)
   expect(fetcher).not.toHaveBeenCalled()
+})
+
+it('pokazuje średnią i koniec przez północ tylko z kompletną prognozą dla wybranej długości', async () => {
+  const first = DateTime.fromISO('2026-12-02T23:30:00+01:00')
+  const forecast = [60, 80].map((cleanPercentage, index) => ({
+    start: first.plus({ minutes: index * 30 }).toUTC().toISO()!,
+    end: first.plus({ minutes: (index + 1) * 30 }).toUTC().toISO()!,
+    cleanPercentage,
+  }))
+  open({ booking: { ...booking, startsAt: first.toISO()!, hours: 1 }, forecast })
+  expect(screen.getByText(/Koniec.*00:30/)).toBeInTheDocument()
+  expect(screen.getByText(/70\s?% czystej energii/)).toBeInTheDocument()
+  await userEvent.click(screen.getByText('2 h'))
+  expect(screen.getByText('Brak pełnej prognozy.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Zarezerwuj' })).toBeEnabled()
 })

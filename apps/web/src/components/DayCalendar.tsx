@@ -1,8 +1,8 @@
 import { useLanguage } from '../i18n/language'
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
-import { overlapsReservation } from '../calendar/bookingSlots'
+import { getBookingStart } from '../calendar/bookingSlots'
 import { formatSlotTime, getDaySlots, getSegment } from '../calendar/segments'
 import { PurityStrip, purityBands } from './PurityStrip'
 
@@ -12,15 +12,13 @@ type Props = {
   section?: RefObject<HTMLElement | null>
   scroller: RefObject<HTMLDivElement | null>
   scrollRequest?: number
-  hours: number
-  manualDetails: RefObject<HTMLDetailsElement | null>
-  manualTarget?: { startsAt: string; chargerId: string }
   day: DateTime
   now: DateTime
   dayOffset: number
   onDayChange: (day: number) => void
   cleanestStart?: string
   window?: { start: string; end: string; chargerId?: string }
+  selection?: { start: string; end: string; chargerId: string }
   forecast: ForecastSlot[]
   forecastLoading?: boolean
   forecastError?: Error
@@ -31,7 +29,8 @@ type Props = {
   loading: boolean
   error?: Error
   retry: () => void
-  onBook: (start: string, chargerId: string, opener?: HTMLElement) => void
+  onBook: (start: string, chargerId: string) => void
+  onNewBooking: (opener: HTMLElement) => void
 }
 
 export function DayCalendar(props: Props) {
@@ -42,25 +41,22 @@ export function DayCalendar(props: Props) {
   const firstOffset = dayOffset - dayOffset % 7
   const firstDay = now.startOf('day').plus({ days: firstOffset })
   const cleanestDay = props.cleanestStart && DateTime.fromISO(props.cleanestStart)
-  const [manualBay, setManualBay] = useState<{ target: typeof props.manualTarget; id: string }>()
-  const [manualStart, setManualStart] = useState('')
-  const bay = chargers.find(({ id }) => id === (manualBay && manualBay.target === props.manualTarget ? manualBay.id : props.manualTarget?.chargerId)) ?? chargers[0]
-  const busy = bay && reservations?.[bay.id]
-  const options = rows.flatMap((start) => {
-    const iso = start.toISO()
-    return iso && start.toMillis() >= now.toMillis()
-      && busy && !overlapsReservation(start, props.hours, busy) ? [iso] : []
-  })
-  const chosenStart = options.includes(manualStart) ? manualStart : options[0]
-  const { scroller } = props
+  const { scroller, selection } = props
+  const selectedSegment = selection && getSegment(selection.start, selection.end, day)
   const windowRow = window && getSegment(window.start, window.end, day)?.startRow
+  const selectedRow = selectedSegment?.startRow
   const dayKey = day.toISODate()
+  const previousScroll = useRef<{ day: string | null; selected: boolean }>(undefined)
 
   useEffect(() => {
+    const closingSelection = previousScroll.current?.selected && selectedRow === undefined
+      && previousScroll.current.day === dayKey
+    previousScroll.current = { day: dayKey, selected: selectedRow !== undefined }
+    const scrollRow = selectedRow ?? windowRow
     const container = scroller.current
-    if (!container || windowLoading) return
-    container.scrollTop = (windowRow === undefined ? 14 : Math.max(0, windowRow - 2)) * rowHeight
-  }, [scroller, dayKey, windowRow, windowLoading, props.scrollRequest])
+    if (!container || closingSelection || (windowLoading && scrollRow === undefined)) return
+    container.scrollTop = (scrollRow === undefined ? 14 : Math.max(0, scrollRow - 2)) * rowHeight
+  }, [scroller, dayKey, selectedRow, windowRow, windowLoading, props.scrollRequest])
   const hasForecast = props.forecast.some(({ start, end }) =>
     Date.parse(start) < day.plus({ days: 1 }).toMillis() && Date.parse(end) > day.toMillis())
 
@@ -113,28 +109,9 @@ export function DayCalendar(props: Props) {
           <button type="button" onClick={props.retryForecast}>{t('retry')}</button>
         </div>
       ) : !hasForecast && <p role="status">{t('noForecastForDay')}</p>}</div>
-      <details className="manual-booking" ref={props.manualDetails}>
-        <summary>{t('manualBooking')}</summary>
-        <form className="action-group" onSubmit={(event) => {
-          event.preventDefault()
-          if (bay && chosenStart && !props.loading && !props.error) props.onBook(chosenStart, bay.id, event.nativeEvent instanceof SubmitEvent && event.nativeEvent.submitter instanceof HTMLElement
-            ? event.nativeEvent.submitter : undefined)
-        }}>
-          <label>{t('chargers')}
-            <select value={bay?.id ?? ''} onChange={(event) => setManualBay({ target: props.manualTarget, id: event.target.value })}>
-              {chargers.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
-          <label>{t('bookingStart')}
-            <select value={chosenStart ?? ''} disabled={!chosenStart || props.loading || !!props.error}
-              onChange={(event) => setManualStart(event.target.value)}>
-              {!chosenStart && <option value="">{t('noManualStarts')}</option>}
-              {options.map((iso) => <option key={iso} value={iso}>{formatSlotTime(DateTime.fromISO(iso))}</option>)}
-            </select>
-          </label>
-          <button type="submit" disabled={!chosenStart || props.loading || !!props.error}>{t('chooseSlot')}</button>
-        </form>
-      </details>
+      <div className="calendar-booking-action">
+        <button type="button" onClick={(event) => props.onNewBooking(event.currentTarget)}>{t('bookingTitle')}</button>
+      </div>
       <div className="calendar-frame">
         <div className="calendar-scroll" ref={scroller} tabIndex={0} aria-label={t('calendarHours')}>
           <div className="calendar-grid calendar-days">
@@ -145,24 +122,27 @@ export function DayCalendar(props: Props) {
           </div>
           <div className="calendar-grid">
             <div className="time-scale" aria-hidden="true">
-              {rows.filter((_, row) => row % 2 === 0)
-                .map((start) => <div key={start.toMillis()}>{formatSlotTime(start)}</div>)}
+              {rows.filter((_, row) => row % 2 === 0).map((start, hour) => (
+                <div key={start.toMillis()} style={{ height: Math.min(2, rows.length - hour * 2) * rowHeight }}>
+                  {formatSlotTime(start)}
+                </div>
+              ))}
             </div>
             <PurityStrip key={dayKey} day={day} slots={props.forecast} totalRows={rows.length} />
             {chargers.map(({ id, name }) => {
               const busy = reservations?.[id]
               const best = window && windowChargerId === id && getSegment(window.start, window.end, day)
+              const selected = selection?.chargerId === id && selectedSegment
               const overlap = window && busy?.some((reservation) =>
                 Date.parse(reservation.startsAt) < Date.parse(window.end)
                   && Date.parse(reservation.endsAt) > Date.parse(window.start))
               return (
                 <div className="day-track" key={id} role="group" aria-label={t('charger', { name })}
                   onClick={(event) => {
-                    if (!busy || !(event.target instanceof Element) || event.target.closest('.reservation, .purity-strip')) return
+                    if (!busy) return
                     const row = Math.floor((event.clientY - event.currentTarget.getBoundingClientRect().top) / rowHeight)
                     const start = rows[row]
-                    if (!start || start.toMillis() < Date.now()) return
-                    const iso = start.toISO()
+                    const iso = start && getBookingStart(start).toUTC().toISO({ suppressMilliseconds: true })
                     if (iso) props.onBook(iso, id)
                   }}>
                   <div className="day-lines" aria-hidden="true">
@@ -194,6 +174,12 @@ export function DayCalendar(props: Props) {
                     <div className="window-outline"
                       style={{ top: best.startRow * rowHeight, height: best.rowCount * rowHeight }}>
                       <span className={overlap ? 'sr-only' : undefined}>{window.chargerId ? t('bestFree') : t('cleanestWindow')}</span>
+                    </div>
+                  )}
+                  {selected && (
+                    <div className="window-outline booking-selection"
+                      style={{ top: selected.startRow * rowHeight, height: selected.rowCount * rowHeight }}>
+                      <span className="sr-only">{t('bookingSelection')}</span>
                     </div>
                   )}
                 </div>

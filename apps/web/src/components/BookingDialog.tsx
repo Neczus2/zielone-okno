@@ -1,73 +1,123 @@
-import { useLanguage, type TextKey } from '../i18n/language'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, createReservation } from '../api/client'
-import { overlapsReservation } from '../calendar/bookingSlots'
-import type { Booking, Reservation } from '../api/types'
+import type { Booking, Charger, ForecastSlot, Reservation } from '../api/types'
+import {
+  bookingDurations, firstFreeStart, getBookingCleanShare, overlapsReservation, type BookingDraft,
+} from '../calendar/bookingSlots'
+import { formatSlotTime } from '../calendar/segments'
+import { useLanguage } from '../i18n/language'
+import { DurationPicker } from './DurationPicker'
 
 type Props = {
-  booking: Booking
-  token: string
+  booking: BookingDraft
+  preferredHours?: number
+  day: DateTime
+  starts: DateTime[]
+  chargers: (Charger & { reservations: Reservation[] })[]
+  forecast: ForecastSlot[]
+  token?: string
+  onChange: (booking: BookingDraft) => void
   onClose: () => void
-  onSuccess: (startsAt: string, endsAt: string) => void
+  onLogin: (booking: Booking) => void
+  onSuccess: (booking: Booking, endsAt: string) => void
   onConflict: () => void
-  onChooseAnother?: (startsAt: string) => void
-  reservations?: Reservation[]
-  availabilityLoading?: boolean
   onExpired: (token: string) => void
+  availabilityLoading: boolean
+  availabilityError?: Error
+  retryAvailability: () => void
 }
 
-export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, onChooseAnother, reservations, availabilityLoading, onExpired }: Props) {
+export function BookingDialog({ booking, preferredHours, day, starts, chargers, forecast, token, onChange, onClose, onLogin,
+  onSuccess, onConflict, onExpired, availabilityLoading, availabilityError, retryAvailability }: Props) {
   const { t, locale, errorText } = useLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
-  const initialStart = DateTime.fromISO(booking.startsAt).setLocale(locale)
-  const [minute, setMinute] = useState(initialStart.minute)
-  const [rejectedMinutes, setRejectedMinutes] = useState<number[]>([])
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [rejected, setRejected] = useState<Booking>()
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<Error | TextKey>()
-  const start = initialStart.set({ minute })
-  const end = start.plus({ hours: booking.hours })
-  const blocked = (time: DateTime) => rejectedMinutes.includes(time.minute) || time.toMillis() < Date.now()
-    || overlapsReservation(time, booking.hours, reservations ?? [])
-  const endLabel = end.toFormat(start.hasSame(end, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm')
+  const [error, setError] = useState<Error>()
+  const { chargerId, chargerName, hours } = booking
+  const start = booking.startsAt ? DateTime.fromISO(booking.startsAt, { zone: day.zone, locale }) : undefined
+  const startsAt = start?.toUTC().toISO({ suppressMilliseconds: true })
+  const end = start && hours ? start.plus({ hours }) : undefined
+  const now = Date.now()
+  const bay = chargers.find(({ id }) => id === chargerId)
+  const status = submitting ? t('bookPending') : availabilityLoading ? t('availabilityLoading')
+    : availabilityError ? t('bookingAvailabilityError') : chargers.length === 0 ? t('availabilityMissing') : undefined
+  const unavailableBays = chargers.filter(({ reservations }) => !firstFreeStart(starts, now, reservations))
+
+  function startReason(time: DateTime) {
+    if (time.toMillis() < now) return t('bookingPast')
+    if (!bay) return t('bookingChooseBay')
+    if (overlapsReservation(time, 1, bay.reservations)) return t('bookingStartTaken')
+  }
+
+  const startUnavailable = start ? startReason(start) : t('bookingChooseStart')
+  const blockedDurations = new Map<number, string>()
+  if (!status && !startUnavailable && start && bay) {
+    for (const value of bookingDurations) {
+      if (rejected && rejected.chargerId === chargerId && rejected.startsAt === startsAt && rejected.hours === value) {
+        blockedDurations.set(value, t('bookingConflict'))
+      } else if (overlapsReservation(start, value, bay.reservations)) {
+        blockedDurations.set(value, t('bookingDurationTaken'))
+      }
+    }
+  }
+  const conflict = !!rejected && rejected.chargerId === chargerId && rejected.startsAt === startsAt && rejected.hours === hours
+  const durationBlock = status || startUnavailable
+  const submitReason = !status && (conflict ? t('bookingConflict')
+    : !bay ? t('bookingChooseBay') : startUnavailable || (hours ? blockedDurations.get(hours) : t('bookingChooseDuration')))
+  const cleanShare = start && hours ? getBookingCleanShare(start, hours, forecast) : undefined
+  const cleanPercentage = cleanShare === undefined ? undefined : new Intl.NumberFormat(locale, {
+    style: 'percent', maximumFractionDigits: 1,
+  }).format(cleanShare / 100)
 
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
+    heading.current?.focus()
     return () => element?.close()
   }, [])
 
+  function changeStartOrBay(next: BookingDraft, time: DateTime | undefined, reservations: Reservation[]) {
+    const keepHours = preferredHours && time && time.toMillis() >= Date.now()
+      && !overlapsReservation(time, preferredHours, reservations)
+    onChange({ ...next, hours: keepHours ? preferredHours : undefined })
+    setError(undefined)
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting || availabilityLoading) return
-    const startsAt = start.toUTC().toISO({ suppressMilliseconds: true })
+    if (status || submitReason || !bay || !startsAt || !start || !hours || !end || start.toMillis() < Date.now()) return
     const endsAt = end.toUTC().toISO({ suppressMilliseconds: true })
-    if (!startsAt || !endsAt || start.toMillis() < Date.now()) {
-      setError('bookingPast')
+    if (!endsAt) return
+    const selected = { chargerId: bay.id, chargerName: bay.name, startsAt, hours }
+    if (!token) {
+      onLogin(selected)
       return
     }
 
-    if (blocked(start)) return
-
+    onChange(selected)
     setSubmitting(true)
     setError(undefined)
     try {
-      await createReservation(token, { chargerId: booking.chargerId, startsAt, hours: booking.hours })
-      onSuccess(startsAt, endsAt)
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      await createReservation(token, { chargerId: bay.id, startsAt, hours })
+      onSuccess(selected, endsAt)
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) {
         onExpired(token)
-      } else if (error instanceof ApiError && error.status === 409) {
-        setRejectedMinutes((previous) => [...previous, minute])
-        setError('bookingConflict')
+      } else if (reason instanceof ApiError && reason.status === 409) {
+        setRejected(selected)
         onConflict()
       } else {
-        setError(error instanceof Error ? error : 'bookingFailure')
+        setError(reason instanceof Error ? reason : new Error(t('bookingFailure')))
       }
     } finally {
       setSubmitting(false)
     }
   }
+
+  const endLabel = end && (day.hasSame(end, 'day') ? formatSlotTime(end) : `${end.toFormat('ccc, d MMM')} ${formatSlotTime(end)}`)
 
   return (
     <dialog ref={dialog} className="booking-dialog" aria-labelledby="booking-title"
@@ -75,33 +125,73 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
         event.preventDefault()
         if (!submitting) onClose()
       }}>
-      <form className="account-form" onSubmit={submit}>
-        <h2 id="booking-title">{t('bookingTitle')}</h2>
-        <p><strong>{t('charger', { name: booking.chargerName })}</strong> · {start.toFormat('cccc, d MMMM yyyy')}</p>
-        <label>{t('bookingStart')}
-          <select value={minute} disabled={submitting} onChange={(event) => {
-            setMinute(Number(event.target.value))
-            if (error === 'bookingConflict') setError(undefined)
-          }}>
-            {[0, 30].map((value) => (
-              <option key={value} value={value}
-                disabled={blocked(initialStart.set({ minute: value }))}>
-                {initialStart.set({ minute: value }).toFormat('HH:mm')}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p>{t('bookingEnd', { time: endLabel })} · {booking.hours} h</p>
-        <p className="muted">{t('localTime', { zone: start.zoneName ?? '' })}</p>
-        {availabilityLoading && <p role="status">{t('availabilityLoading')}</p>}
-        {error && <p className="error-text" role="alert">{typeof error === 'string' ? t(error) : errorText(error, 'bookingFailure')}</p>}
-        <div className="action-group">
-          <button type="button" onClick={onClose} disabled={submitting}>{t('cancel')}</button>
-          {error === 'bookingConflict' && onChooseAnother && <button type="button"
-            onClick={() => onChooseAnother(start.toJSDate().toISOString())}>{t('chooseAnotherSlot')}</button>}
-          <button className="primary-button" disabled={submitting || availabilityLoading || blocked(start)}>
-            {submitting ? t('bookPending') : t('book')}
-          </button>
+      <form className="booking-form" onSubmit={submit}>
+        <div className="booking-fields">
+          <div>
+            <h2 id="booking-title" ref={heading} tabIndex={-1}>{t('bookingTitle')}</h2>
+            <p className="muted">{day.toFormat('cccc, d MMMM yyyy')} · {t('localTime', { zone: day.zoneName ?? '' })}</p>
+          </div>
+          {status && <div id="booking-status" className="feedback">
+            <p role={availabilityError ? 'alert' : 'status'}>{status}</p>
+            {availabilityError && <button type="button" onClick={retryAvailability}>{t('retry')}</button>}
+          </div>}
+          <fieldset className="booking-bays" aria-describedby={status ? 'booking-status' : undefined}>
+            <legend>{t('bookingBay')}</legend>
+            <div className="booking-bay-options">
+              {chargers.map(({ id, name, reservations }) => {
+                const unavailable = unavailableBays.some((charger) => charger.id === id)
+                return (
+                  <button type="button" key={id} aria-label={t('charger', { name })} aria-pressed={id === chargerId}
+                    disabled={!!status || unavailable}
+                    aria-describedby={status ? 'booking-status' : unavailable ? 'booking-bay-reasons' : undefined}
+                    onClick={() => changeStartOrBay({ ...booking, chargerId: id, chargerName: name }, start, reservations)}>
+                    {name}
+                  </button>
+                )
+              })}
+            </div>
+            {!chargers.length && chargerName && <p>{t('charger', { name: chargerName })}</p>}
+            {!status && unavailableBays.length > 0 && <p id="booking-bay-reasons" className="booking-option-reasons">
+              {unavailableBays.map(({ name }) => name).join(', ')} · {t('bookingNoBaySpace')}
+            </p>}
+          </fieldset>
+          <label className="booking-start">{t('bookingStart')}
+            <select value={start?.toMillis() ?? ''} disabled={!!status || !bay}
+              aria-describedby={status ? 'booking-status' : startUnavailable ? 'booking-start-reason' : undefined}
+              onChange={(event) => {
+                const next = starts.find((time) => time.toMillis() === Number(event.target.value))
+                const iso = next?.toUTC().toISO()
+                if (iso && bay) changeStartOrBay({ ...booking, startsAt: iso }, next, bay.reservations)
+              }}>
+              <option value="" disabled>{t('bookingChooseStart')}</option>
+              {starts.map((time) => {
+                const reason = startReason(time)
+                return <option key={time.toMillis()} value={time.toMillis()} disabled={!!reason}>
+                  {formatSlotTime(time)}{reason && ` · ${reason}`}
+                </option>
+              })}
+            </select>
+          </label>
+          {!status && startUnavailable && <p id="booking-start-reason" className="booking-option-reasons">{startUnavailable}</p>}
+          <DurationPicker hours={hours} onChange={(value) => { setError(undefined); onChange({ ...booking, hours: value }) }}
+            unavailable={blockedDurations} blockedBy={durationBlock ? (status ? 'booking-status' : 'booking-start-reason') : undefined} />
+          {conflict && <p id="booking-conflict" className="error-text" role="alert">{t('bookingConflict')}</p>}
+          {error && <p className="error-text" role="alert">{errorText(error, 'bookingFailure')}</p>}
+        </div>
+        <div className="booking-footer">
+          {endLabel && <p className="booking-estimate" role="status">
+            <strong>{t('bookingEnd', { time: endLabel })}</strong>
+            <span>{cleanPercentage === undefined ? t('bookingForecastIncomplete') : t('bookingCleanShare', { percentage: cleanPercentage })}</span>
+          </p>}
+          {submitReason && !conflict && <p id="booking-submit-reason" className="booking-option-reasons">{submitReason}</p>}
+          <div className="action-group">
+            <button type="button" onClick={onClose} disabled={submitting}
+              aria-describedby={submitting ? 'booking-status' : undefined}>{t('cancel')}</button>
+            <button className="primary-button" disabled={!!status || !!submitReason}
+              aria-describedby={status ? 'booking-status' : conflict ? 'booking-conflict' : submitReason ? 'booking-submit-reason' : undefined}>
+              {submitting ? t('bookPending') : t(token ? 'book' : 'signInToBookAction')}
+            </button>
+          </div>
         </div>
       </form>
     </dialog>
