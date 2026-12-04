@@ -75,6 +75,7 @@ export const pl = {
   legend: "Legenda",
   free: "Wolne",
   busy: "Zajęte",
+  ownBookingShort: "Twoja",
   ownBooking: "Twoja rezerwacja",
   bestFree: "Najlepszy wolny termin",
   availabilityLoading: "Sprawdzanie dostępności…",

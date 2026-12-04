@@ -252,6 +252,15 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .calendar:not(.calendar-day) .day-track > .purity-strip { position: absolute; inset: 0 0 0 auto; width: 30px; }
 .calendar:not(.calendar-day) :is(.reservation, .window-outline) { inset-inline-end: 32px; }
 .block-time { display: block; font-weight: 400; }
+.block-status-short { display: none; }
+.manual-booking, .forecast-status:not(:empty) { padding: 0 10px 8px; }
+.manual-booking summary { cursor: pointer; }
+.manual-booking form { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin-top: 6px; }
+.manual-booking label { display: grid; gap: 3px; }
+.manual-booking select {
+  max-width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--surface); color: var(--ink);
+}
 .purity-legend { padding: 0 18px 10px; font-size: .75rem; }
 .purity-strip { position: relative; z-index: 3; }
 .purity-strip, .purity-missing {
@@ -297,8 +306,13 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   .day-picker button { display: grid; justify-items: center; padding: 3px 0; font-size: .75rem; }
   .day-picker [aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }
   .calendar-grid { grid-template-columns: 48px minmax(0, 1fr); }
-  .calendar-day .calendar-grid { grid-template-columns: 36px 29px repeat(4, minmax(0, 1fr)); }
+  .calendar-day .calendar-grid { grid-template-columns: 44px 29px repeat(4, minmax(0, 1fr)); }
   .calendar-day :is(.reservation, .window-outline) { font-size: .65rem; padding-inline: 3px; }
+  .calendar-toolbar { flex-wrap: wrap; }
+  .calendar-day .time-scale > div { padding-inline: 0; }
+  .calendar-day .reservation { line-height: 1.15; padding: 3px 1px; }
+  .calendar-day .reservation.own .block-status, .calendar-day .block-dash { display: none; }
+  .calendar-day .block-status-short, .calendar-day .block-time > span:not(.block-dash) { display: block; }
   .calendar-grid .desktop-day { display: none; }
 }
 

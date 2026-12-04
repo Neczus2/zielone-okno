@@ -77,6 +77,7 @@ export const en = {
   legend: "Legend",
   free: "Free",
   busy: "Booked",
+  ownBookingShort: "Yours",
   ownBooking: "Your booking",
   bestFree: "Best available slot",
   availabilityLoading: "Checking availability…",

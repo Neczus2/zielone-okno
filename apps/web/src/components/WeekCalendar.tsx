@@ -111,12 +111,12 @@ export function WeekCalendar(props: Props) {
         {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
         <li><span className="purity-missing" />{t('noForecast')}</li>
       </ul>
-      {props.forecastLoading ? <p role="status">{t('forecastLoading')}</p> : props.forecastError ? (
+      <div className="forecast-status">{props.forecastLoading ? <p role="status">{t('forecastLoading')}</p> : props.forecastError ? (
         <div className="feedback" role="status">
           <p>{t('forecastError')}</p>
           <button type="button" onClick={props.retryForecast}>{t('retry')}</button>
         </div>
-      ) : !hasForecast && <p role="status">{t('noForecastForDay')}</p>}
+      ) : !hasForecast && <p role="status">{t('noForecastForDay')}</p>}</div>
       {!dayMode && <div className="day-picker" role="group" aria-label={t('calendarDay')}>
         {days.map((day, index) => (
           <button type="button" key={day.toISODate()} aria-pressed={mobileDay === index}
@@ -195,16 +195,22 @@ export function WeekCalendar(props: Props) {
                   )}
                   {busy?.map((reservation) => {
                     const segment = getSegment(reservation.startsAt, reservation.endsAt, day)
-                    return segment && (
+                    if (!segment) return null
+                    const startLabel = day.set({ hour: Math.floor(segment.startRow / 2),
+                      minute: segment.startRow % 2 * 30 }).toFormat('HH:mm')
+                    const endRow = segment.startRow + segment.rowCount
+                    const endLabel = endRow === 48 ? '24:00' : day.set({ hour: Math.floor(endRow / 2),
+                      minute: endRow % 2 * 30 }).toFormat('HH:mm')
+                    return (
                       <div className={`reservation ${reservation.isOwn ? 'own' : ''}`}
                         key={`${reservation.startsAt}/${reservation.endsAt}`}
                         style={{ top: segment.startRow * rowHeight, height: segment.rowCount * rowHeight }}>
-                        {reservation.isOwn ? t('ownBooking') : t('busy')}
-                        {dayMode && <span className="block-time">{day.startOf('day')
-                          .set({ hour: Math.floor(segment.startRow / 2), minute: segment.startRow % 2 * 30 })
-                          .toFormat('HH:mm')}–{segment.startRow + segment.rowCount === 48 ? '24:00' :
-                            day.startOf('day').set({ hour: Math.floor((segment.startRow + segment.rowCount) / 2),
-                              minute: (segment.startRow + segment.rowCount) % 2 * 30 }).toFormat('HH:mm')}</span>}
+                        <span className="sr-only">{t(reservation.isOwn ? 'ownBooking' : 'busy')} {startLabel} {t('to')} {endLabel}</span>
+                        <span aria-hidden="true" className="block-status">{t(reservation.isOwn ? 'ownBooking' : 'busy')}</span>
+                        {reservation.isOwn && <span aria-hidden="true" className="block-status-short">{t('ownBookingShort')}</span>}
+                        {dayMode && <span aria-hidden="true" className="block-time">
+                          <span>{startLabel}</span><span className="block-dash">–</span><span>{endLabel}</span>
+                        </span>}
                       </div>
                     )
                   })}
