@@ -39,6 +39,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
       .diff(DateTime.local().startOf('day'), 'days').days)) : 0)
   const [plan, setPlan] = useState<ChargingPlan['plan']>(null)
 
+  const bookingOpener = useRef<HTMLElement>(undefined)
   const manualDetails = useRef<HTMLDetailsElement>(null)
   const [manualTarget, setManualTarget] = useState<Booking>()
   const now = DateTime.local().setLocale(locale)
@@ -81,16 +82,32 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     setPlanRevision((value) => value + 1)
   }
 
-  function book(next: Booking) {
+  function book(next: Booking, opener?: HTMLElement) {
+    bookingOpener.current = opener
     setSuccess(undefined)
     onBook(next)
   }
 
-  function selectTime(startsAt: string, id?: string) {
+  function selectTime(startsAt: string, id?: string, opener?: HTMLElement) {
     const target = id ? chargers.find((item) => item.id === id) : charger
     if (target) {
-      book({ chargerId: target.id, chargerName: target.name, startsAt, hours })
+      book({ chargerId: target.id, chargerName: target.name, startsAt, hours }, opener)
     }
+  }
+
+  function focusManualBooking() {
+    if (!manualDetails.current) return
+    manualDetails.current.open = true
+    manualDetails.current.querySelector('summary')?.focus()
+  }
+
+  function closeBooking() {
+    onCloseBooking()
+    requestAnimationFrame(() => {
+      const opener = bookingOpener.current
+      if (opener?.isConnected && !opener.matches(':disabled')) opener.focus()
+      else focusManualBooking()
+    })
   }
 
   const showPlan = useCallback((next: ChargingPlan['plan'], navigate: boolean) => {
@@ -149,7 +166,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
                 showBookingDay(startsAt, dayMode ? undefined : freeBay?.id)
                 setScrollRequest((value) => value + 1)
               }}
-              onBook={(startsAt) => selectTime(startsAt, quickBookingCharger?.id)} />}
+              onBook={(startsAt, opener) => selectTime(startsAt, quickBookingCharger?.id, opener)} />}
         </div>
         <div className="calendar-schedule">
           <div className="segmented">
@@ -185,19 +202,15 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
         </div>
       </div>
       {token && booking && (
-        <BookingDialog booking={booking} token={token} onClose={onCloseBooking}
+        <BookingDialog booking={booking} token={token} onClose={closeBooking}
           reservations={reservations?.[booking.chargerId]} onConflict={refreshAvailability}
           onChooseAnother={(startsAt) => {
             onCloseBooking()
             showBookingDay(startsAt, booking.chargerId)
             setManualTarget({ ...booking, startsAt })
-            requestAnimationFrame(() => {
-              if (!manualDetails.current) return
-              manualDetails.current.open = true
-              manualDetails.current.querySelector('summary')?.focus()
-            })
+            requestAnimationFrame(focusManualBooking)
           }} onExpired={onExpired} onSuccess={(startsAt, endsAt) => {
-            onCloseBooking()
+            closeBooking()
             refreshAvailability()
             showBookingDay(startsAt, booking.chargerId)
             setSuccess({ name: booking.chargerName, start: startsAt, end: endsAt })

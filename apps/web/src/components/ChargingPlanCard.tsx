@@ -9,7 +9,7 @@ const times = Array.from({ length: 48 }, (_, index) =>
   `${String(Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`)
 
 export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
-  today: DateTime; hours: number; revision: number; onBook: (booking: Booking) => void
+  today: DateTime; hours: number; revision: number; onBook: (booking: Booking, opener: HTMLElement) => void
   onPlan: (plan: ChargingPlan['plan'], navigate: boolean) => void
 }) {
   const { t, locale, errorText } = useLanguage()
@@ -75,9 +75,9 @@ export function ChargingPlanCard({ today, hours, revision, onBook, onPlan }: {
       {plan && <div>
         <p><strong>{t('charger', { name: plan.chargerName })}</strong> · {time(plan.start)} – {time(plan.end)}</p>
         <p>{new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(plan.cleanPercentage / 100)} {t('cleanEnergy')}</p>
-        <button className="book-window" type="button" disabled={refreshing} onClick={() => onBook({
+        <button className="book-window" type="button" disabled={refreshing} onClick={(event) => onBook({
           chargerId: plan.chargerId, chargerName: plan.chargerName, startsAt: plan.start, hours,
-        })}>{t('book')}</button>
+        }, event.currentTarget)}>{t('book')}</button>
       </div>}
       {data?.forecastUntil && to && Date.parse(data.forecastUntil) < Date.parse(to) && (
         <p className="forecast-note">{t('forecastUntil', { time: time(data.forecastUntil) })}</p>

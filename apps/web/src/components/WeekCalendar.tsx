@@ -35,7 +35,7 @@ type Props = {
   loading: boolean
   error?: Error
   retry: () => void
-  onBook: (start: string, chargerId?: string) => void
+  onBook: (start: string, chargerId?: string, opener?: HTMLElement) => void
 }
 
 export function WeekCalendar(props: Props) {
@@ -129,7 +129,8 @@ export function WeekCalendar(props: Props) {
         <summary>{t('manualBooking')}</summary>
         <form className="action-group" onSubmit={(event) => {
           event.preventDefault()
-          if (chosenStart && !props.loading && !props.error) props.onBook(chosenStart, bay?.id)
+          if (chosenStart && !props.loading && !props.error) props.onBook(chosenStart, bay?.id, event.nativeEvent instanceof SubmitEvent && event.nativeEvent.submitter instanceof HTMLElement
+            ? event.nativeEvent.submitter : undefined)
         }}>
           {dayMode ? <label>{t('chargers')}
             <select value={bay?.id ?? ''} onChange={(event) => setManualBay({ target: props.manualTarget, id: event.target.value })}>

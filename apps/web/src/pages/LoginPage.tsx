@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError, login, register } from '../api/client'
 import type { Session } from '../api/types'
 
-export function LoginPage({ message, onSuccess }: { message?: string; onSuccess: (session: Session) => void }) {
+export function LoginPage({ message, focusUsername, onSuccess }: { message?: string; focusUsername?: boolean; onSuccess: (session: Session) => void }) {
   const { t, errorText } = useLanguage()
   const [creating, setCreating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -45,7 +45,7 @@ export function LoginPage({ message, onSuccess }: { message?: string; onSuccess:
           ))}
         </div>
         <form className="account-form" onSubmit={submit}>
-          <label>{t('username')}<input name="username" autoComplete="username" /></label>
+          <label>{t('username')}<input name="username" autoComplete="username" autoFocus={focusUsername} /></label>
           <label>{t('password')}<input name="password" type="password"
             autoComplete={creating ? 'new-password' : 'current-password'} /></label>
           {creating && <p className="muted">{t('registerHint')}</p>}

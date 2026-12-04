@@ -38,7 +38,7 @@ it('przekazuje początek okna, gdy rezerwowanie jest dostępne', async () => {
   expect(button).toBeDisabled()
   rerender(<BestWindowCard {...defaults} data={data} onBook={onBook} />)
   await userEvent.click(button)
-  expect(onBook).toHaveBeenCalledExactlyOnceWith(data.start)
+  expect(onBook).toHaveBeenCalledExactlyOnceWith(data.start, expect.any(HTMLButtonElement))
 })
 
 it('gdy wszystkie stanowiska są zajęte, zamiast rezerwacji oferuje planer', async () => {

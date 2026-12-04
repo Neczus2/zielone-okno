@@ -5,7 +5,7 @@ import type { ChargingWindow } from '../api/types'
 
 type Props = {
   data?: ChargingWindow; error?: Error; loading: boolean; retry: () => void
-  onBook: (start: string) => void; canBook: boolean
+  onBook: (start: string, opener: HTMLElement) => void; canBook: boolean
   bookingAvailability?: 'loading' | 'error' | 'free' | 'busy'
   retryAvailability?: () => void
   onPlan?: () => void
@@ -65,7 +65,7 @@ export function BestWindowCard({ data, error, loading, retry, onBook, canBook,
           {bookingAvailability === 'error' && <button type="button" onClick={retryAvailability}>{t('retry')}</button>}
           {bookingAvailability === 'busy' && <button type="button" onClick={onPlan}>{t('planSlot')}</button>}
           <button className="book-window" type="button" disabled={!canBook || bookingAvailability !== 'free' || start.toMillis() < Date.now()}
-            onClick={() => onBook(data.start)}>{t('bookWindow')}</button>
+            onClick={(event) => onBook(data.start, event.currentTarget)}>{t('bookWindow')}</button>
         </>
       )}
     </section>

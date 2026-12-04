@@ -62,7 +62,7 @@ export default function App() {
             }
           }} />
       )}
-      {active === 'login' && <LoginPage message={loginMessage && t(loginMessage)} onSuccess={signedIn} />}
+      {active === 'login' && <LoginPage focusUsername={!!booking} message={loginMessage && t(loginMessage)} onSuccess={signedIn} />}
       {active === 'energy' && <EnergyPage />}
       {active === 'analytics' && (
         <AnalyticsPage token={session?.token} onExpired={expireSession} onLogin={() => changeTab('login')} />
