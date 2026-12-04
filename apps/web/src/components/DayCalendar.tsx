@@ -1,6 +1,6 @@
 import { useLanguage } from '../i18n/language'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { DateTime } from 'luxon'
+import { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
 import { overlapsReservation } from '../calendar/bookingSlots'
 import { getSegment } from '../calendar/segments'
@@ -15,90 +15,87 @@ type Props = {
   hours: number
   manualDetails: RefObject<HTMLDetailsElement | null>
   manualTarget?: { startsAt: string; chargerId: string }
-  days: DateTime[]
+  day: DateTime
   now: DateTime
-  mobileDay: number
+  dayOffset: number
   onDayChange: (day: number) => void
-  weekOffset: number
-  onWeekChange: (week: number) => void
-  chargerName?: string
-  chargerId?: string
+  cleanestStart?: string
   window?: { start: string; end: string; chargerId?: string }
   forecast: ForecastSlot[]
   forecastLoading?: boolean
   forecastError?: Error
   retryForecast?: () => void
-  dayChargers?: Charger[]
-  dayReservations?: Record<string, Reservation[]>
+  chargers: Charger[]
+  reservations?: Record<string, Reservation[]>
   windowLoading: boolean
-  reservations?: Reservation[]
   loading: boolean
   error?: Error
   retry: () => void
-  onBook: (start: string, chargerId?: string, opener?: HTMLElement) => void
+  onBook: (start: string, chargerId: string, opener?: HTMLElement) => void
 }
 
-export function WeekCalendar(props: Props) {
+export function DayCalendar(props: Props) {
   const { t, errorText } = useLanguage()
-  const { days, now, mobileDay, window, windowLoading, reservations } = props
-  const dayMode = props.dayChargers !== undefined
-  const windowChargerId = window?.chargerId ?? props.dayChargers?.find(({ available }) => available)?.id
-  const columns = props.dayChargers
-    ? props.dayChargers.map((charger) => ({ day: days[0], charger }))
-    : days.map((day) => ({ day, charger: undefined }))
+  const { day, now, window, windowLoading, chargers, reservations, dayOffset, onDayChange } = props
+  const windowChargerId = window?.chargerId ?? chargers.find(({ available }) => available === true)?.id
+  const firstOffset = dayOffset - dayOffset % 7
+  const firstDay = now.startOf('day').plus({ days: firstOffset })
+  const cleanestDay = props.cleanestStart && DateTime.fromISO(props.cleanestStart)
   const [manualBay, setManualBay] = useState<{ target: typeof props.manualTarget; id: string }>()
-  const [manualDay, setManualDay] = useState<{ target: typeof props.manualTarget; date: string }>()
   const [manualStart, setManualStart] = useState('')
-  const bay = props.dayChargers?.find(({ id }) => id === (manualBay && manualBay.target === props.manualTarget ? manualBay.id : props.manualTarget?.chargerId)) ?? props.dayChargers?.[0]
-  const date = days.find((day) => day.toISODate() === (manualDay && manualDay.target === props.manualTarget ? manualDay.date : undefined)) ?? days[mobileDay]
-  const busy = dayMode && bay ? props.dayReservations?.[bay.id] : reservations
+  const bay = chargers.find(({ id }) => id === (manualBay && manualBay.target === props.manualTarget ? manualBay.id : props.manualTarget?.chargerId)) ?? chargers[0]
+  const busy = bay && reservations?.[bay.id]
   const options = rows.flatMap((index) => {
     const hour = Math.floor(index / 2)
-    const start = date.set({ hour, minute: index % 2 * 30 })
+    const start = day.set({ hour, minute: index % 2 * 30 })
     const iso = start.toISO()
     return iso && start.hour === hour && start.toMillis() >= now.toMillis()
       && busy && !overlapsReservation(start, props.hours, busy) ? [iso] : []
   })
   const chosenStart = options.includes(manualStart) ? manualStart : options[0]
   const scroller = useRef<HTMLDivElement>(null)
-  const row = (day: DateTime) => window && getSegment(window.start, window.end, day)?.startRow
-  const firstWindowRow = days.map(row).find((value) => value !== undefined)
-  const mobileWindowRow = row(days[mobileDay])
-  const firstDay = days[0].toISODate()
-  const windowStart = window?.start
+  const windowRow = window && getSegment(window.start, window.end, day)?.startRow
+  const dayKey = day.toISODate()
 
   useEffect(() => {
     const container = scroller.current
     if (!container || windowLoading) return
-    const mobile = !dayMode && matchMedia('(max-width: 719px)').matches
-    const startRow = mobile ? mobileWindowRow : firstWindowRow
-    container.scrollTop = (startRow === undefined ? 14 : Math.max(0, startRow - 2)) * rowHeight
-  }, [dayMode, firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay, windowLoading, props.scrollRequest])
-
-  const forecastEnd = now.startOf('day').plus({ days: 3 })
-  const forecastDay = days[mobileDay]
+    container.scrollTop = (windowRow === undefined ? 14 : Math.max(0, windowRow - 2)) * rowHeight
+  }, [dayKey, windowRow, windowLoading, props.scrollRequest])
   const hasForecast = props.forecast.some(({ start, end }) =>
-    Date.parse(start) < forecastDay.plus({ days: 1 }).toMillis() && Date.parse(end) > forecastDay.toMillis())
-  const lastDay = days[days.length - 1]
+    Date.parse(start) < day.plus({ days: 1 }).toMillis() && Date.parse(end) > day.toMillis())
 
   return (
-    <section className={`calendar ${dayMode ? 'calendar-day' : ''}`} aria-labelledby="calendar-title">
+    <section className="calendar" aria-labelledby="calendar-title">
       <div className="calendar-toolbar">
         <div>
-          <h2 id="calendar-title">{dayMode ? t('calendarAll') : props.chargerName
-            ? t('calendarCharger', { name: props.chargerName }) : t('calendar')}</h2>
+          <h2 id="calendar-title">{t('calendarAll')}</h2>
           <p className="muted">{t('localTime', { zone: now.zoneName ?? '' })}</p>
         </div>
-        <div className="week-controls" aria-label={dayMode ? t('chooseDay') : t('chooseWeek')} role="group">
-          <button type="button" aria-label={dayMode ? t('previousDay') : t('previousWeek')} disabled={props.weekOffset === 0}
-            onClick={() => props.onWeekChange(props.weekOffset - 1)}>‹</button>
-          <button type="button" onClick={() => props.onWeekChange(0)}>{t('today')}</button>
-          <button type="button" aria-label={dayMode ? t('nextDay') : t('nextWeek')}
-            onClick={() => props.onWeekChange(props.weekOffset + 1)}>›</button>
+        <div className="day-controls" aria-label={t('chooseDay')} role="group">
+          <button type="button" aria-label={t('previousDay')} disabled={dayOffset === 0}
+            onClick={() => onDayChange(dayOffset - 1)}>‹</button>
+          <button type="button" onClick={() => onDayChange(0)}>{t('today')}</button>
+          <button type="button" aria-label={t('nextDay')}
+            onClick={() => onDayChange(dayOffset + 1)}>›</button>
         </div>
       </div>
+      <div className="day-picker" role="group" aria-label={t('calendarDay')}>
+        {Array.from({ length: 7 }, (_, index) => {
+          const date = firstDay.plus({ days: index })
+          const hasWindow = cleanestDay && date.hasSame(cleanestDay, 'day')
+          return (
+            <button type="button" key={date.toISODate()} aria-pressed={dayOffset === firstOffset + index}
+              aria-label={date.toFormat('cccc, d MMMM yyyy')} aria-description={hasWindow ? t('cleanestWindow') : undefined}
+              onClick={() => onDayChange(firstOffset + index)}>
+              <span>{date.toFormat('ccc')}</span><strong>{date.day}</strong>
+              {hasWindow && <span className="day-window-mark" aria-hidden="true" />}
+            </button>
+          )
+        })}
+      </div>
       <div className="calendar-summary">
-        <p>{dayMode ? days[0].toFormat('cccc, d MMMM yyyy') : `${days[0].toFormat('d LLL')} – ${lastDay.toFormat('d LLL yyyy')}`}</p>
+        <p>{day.toFormat('cccc, d MMMM yyyy')}</p>
         <ul className="legend" aria-label={t('legend')}>
           <li><span className="key-free" />{t('free')}</li>
           <li><span className="key-busy" />{t('busy')}</li>
@@ -117,30 +114,18 @@ export function WeekCalendar(props: Props) {
           <button type="button" onClick={props.retryForecast}>{t('retry')}</button>
         </div>
       ) : !hasForecast && <p role="status">{t('noForecastForDay')}</p>}</div>
-      {!dayMode && <div className="day-picker" role="group" aria-label={t('calendarDay')}>
-        {days.map((day, index) => (
-          <button type="button" key={day.toISODate()} aria-pressed={mobileDay === index}
-            aria-label={day.toFormat('cccc, d MMMM')} onClick={() => props.onDayChange(index)}>
-            <span>{day.toFormat('ccc')}</span><strong>{day.day}</strong>
-          </button>
-        ))}
-      </div>}
       <details className="manual-booking" ref={props.manualDetails}>
         <summary>{t('manualBooking')}</summary>
         <form className="action-group" onSubmit={(event) => {
           event.preventDefault()
-          if (chosenStart && !props.loading && !props.error) props.onBook(chosenStart, bay?.id, event.nativeEvent instanceof SubmitEvent && event.nativeEvent.submitter instanceof HTMLElement
+          if (bay && chosenStart && !props.loading && !props.error) props.onBook(chosenStart, bay.id, event.nativeEvent instanceof SubmitEvent && event.nativeEvent.submitter instanceof HTMLElement
             ? event.nativeEvent.submitter : undefined)
         }}>
-          {dayMode ? <label>{t('chargers')}
+          <label>{t('chargers')}
             <select value={bay?.id ?? ''} onChange={(event) => setManualBay({ target: props.manualTarget, id: event.target.value })}>
-              {props.dayChargers?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              {chargers.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
-          </label> : <label>{t('chooseDay')}
-            <select value={date.toISODate() ?? ''} onChange={(event) => setManualDay({ target: props.manualTarget, date: event.target.value })}>
-              {days.map((day) => <option key={day.toISODate()} value={day.toISODate() ?? ''}>{day.toFormat('ccc, d MMM')}</option>)}
-            </select>
-          </label>}
+          </label>
           <label>{t('bookingStart')}
             <select value={chosenStart ?? ''} disabled={!chosenStart || props.loading || !!props.error}
               onChange={(event) => setManualStart(event.target.value)}>
@@ -155,29 +140,23 @@ export function WeekCalendar(props: Props) {
         <div className="calendar-scroll" ref={scroller} tabIndex={0} aria-label={t('calendarHours')}>
           <div className="calendar-grid calendar-days">
             <div className="time-heading">{t('hour')}</div>
-            {columns.map(({ day, charger }, index) => (
-              <div className={dayMode || index === mobileDay ? 'mobile-visible' : 'desktop-day'} key={charger?.id ?? day.toISODate()}>
-                <strong>{charger?.name ?? day.toFormat('ccc, d LLL')}</strong>
-                {!dayMode && day >= forecastEnd && <small>{t('noForecast')}</small>}
-              </div>
+            {chargers.map(({ id, name }) => (
+              <div key={id}><strong>{name}</strong></div>
             ))}
           </div>
           <div className="calendar-grid">
             <div className="time-scale" aria-hidden="true">
               {hours.map((hour) => <div key={hour}>{hour}</div>)}
             </div>
-            {dayMode && <PurityStrip key={firstDay} day={days[0]} slots={props.forecast} />}
-            {columns.map(({ day, charger }, index) => {
-              const busy = charger ? props.dayReservations?.[charger.id] : reservations
-              const hasWindow = window && (dayMode ? windowChargerId === charger?.id
-                : !window.chargerId || window.chargerId === props.chargerId)
-              const best = hasWindow && getSegment(window.start, window.end, day)
+            <PurityStrip key={dayKey} day={day} slots={props.forecast} />
+            {chargers.map(({ id, name }) => {
+              const busy = reservations?.[id]
+              const best = window && windowChargerId === id && getSegment(window.start, window.end, day)
               const overlap = window && busy?.some((reservation) =>
                 Date.parse(reservation.startsAt) < Date.parse(window.end)
                   && Date.parse(reservation.endsAt) > Date.parse(window.start))
               return (
-                <div className={`day-track ${dayMode || index === mobileDay ? 'mobile-visible' : 'desktop-day'}`}
-                  key={charger?.id ?? day.toISODate()} role="group" aria-label={charger ? t('charger', { name: charger.name }) : day.toFormat('cccc, d MMMM')}
+                <div className="day-track" key={id} role="group" aria-label={t('charger', { name })}
                   onClick={(event) => {
                     if (!busy || !(event.target instanceof Element) || event.target.closest('.reservation, .purity-strip')) return
                     const row = Math.floor((event.clientY - event.currentTarget.getBoundingClientRect().top) / rowHeight)
@@ -185,7 +164,7 @@ export function WeekCalendar(props: Props) {
                     const start = day.set({ hour: Math.floor(row / 2), minute: row % 2 * 30 })
                     if (start.hour !== Math.floor(row / 2) || start.toMillis() < Date.now()) return
                     const iso = start.toISO()
-                    if (iso) props.onBook(iso, charger?.id)
+                    if (iso) props.onBook(iso, id)
                   }}>
                   <div className="day-lines" aria-hidden="true">
                     {rows.map((index) => <div key={index} />)}
@@ -208,9 +187,9 @@ export function WeekCalendar(props: Props) {
                         <span className="sr-only">{t(reservation.isOwn ? 'ownBooking' : 'busy')} {startLabel} {t('to')} {endLabel}</span>
                         <span aria-hidden="true" className="block-status">{t(reservation.isOwn ? 'ownBooking' : 'busy')}</span>
                         {reservation.isOwn && <span aria-hidden="true" className="block-status-short">{t('ownBookingShort')}</span>}
-                        {dayMode && <span aria-hidden="true" className="block-time">
+                        <span aria-hidden="true" className="block-time">
                           <span>{startLabel}</span><span className="block-dash">–</span><span>{endLabel}</span>
-                        </span>}
+                        </span>
                       </div>
                     )
                   })}
@@ -220,13 +199,12 @@ export function WeekCalendar(props: Props) {
                       <span className={overlap ? 'sr-only' : undefined}>{window.chargerId ? t('bestFree') : t('cleanestWindow')}</span>
                     </div>
                   )}
-                  {!dayMode && <PurityStrip day={day} slots={props.forecast} />}
                 </div>
               )
             })}
           </div>
         </div>
-        {(props.loading || props.error || (dayMode ? !props.dayReservations : !reservations)) && (
+        {(props.loading || props.error || !reservations) && (
           <div className="calendar-overlay">
             <div className="feedback" role="status">
               {props.loading && <div className="loading-skeleton" aria-hidden="true"><span /><span /><span /></div>}
