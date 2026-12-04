@@ -18,7 +18,7 @@ type RequestOptions = {
   params?: Record<string, string>
   method?: 'POST' | 'DELETE'
   token?: string
-  body?: Credentials | { chargerId: string; startsAt: string; hours: number }
+  body?: Credentials | { chargerId: string; startsAt: string; hours: number; comparisonStartsAt?: string }
 }
 
 async function request<T>(path: string, { signal, params, method, token, body }: RequestOptions): Promise<T> {
@@ -61,9 +61,9 @@ export function getChargingWindow(hours: number, signal: AbortSignal) {
   return request<ChargingWindow>('/api/charging-window', { signal, params: { hours: String(hours) } })
 }
 
-export async function getChargingPlan(hours: number, range: Range, signal: AbortSignal): Promise<ChargingPlan> {
+export async function getChargingPlan(hours: number, range: Range, signal: AbortSignal, excludeStart?: string): Promise<ChargingPlan> {
   const load = (params: Range) => request<ChargingPlan>('/api/charging-plan', {
-    signal, params: { ...params, hours: String(hours) },
+    signal, params: { ...params, hours: String(hours), ...(excludeStart && { excludeStart }) },
   })
   const from = Date.parse(range.from)
   const to = Date.parse(range.to)
@@ -125,7 +125,7 @@ export function getAnalytics(token: string, period: AnalyticsPeriod, signal: Abo
   return request<Analytics>('/api/analytics', { token, params: { period }, signal })
 }
 
-export function createReservation(token: string, body: { chargerId: string; startsAt: string; hours: number }) {
+export function createReservation(token: string, body: { chargerId: string; startsAt: string; hours: number; comparisonStartsAt?: string }) {
   return request<{ reservation: Omit<SavedReservation, 'chargerName'> }>('/api/reservations', {
     method: 'POST', token, body,
   })

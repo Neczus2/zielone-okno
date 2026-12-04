@@ -27,9 +27,10 @@ export type Reservation = { startsAt: string; endsAt: string; isOwn: boolean }
 
 export type Session = { token: string; user: { id: string; username: string } }
 export type Credentials = { username: string; password: string }
-export type Booking = { chargerId: string; chargerName: string; startsAt: string; hours: number }
+export type Booking = { chargerId: string; chargerName: string; startsAt: string; hours: number; comparisonStartsAt?: string }
 export type SavedReservation = {
   id: string; chargerId: string; chargerName: string; startsAt: string; endsAt: string
+  cleanPercentage?: number | null
 }
 export type EnergyDay = {
   date: string
@@ -47,5 +48,8 @@ export type Analytics = {
   cleanPercentage: number | null
   cleanCount: number
   measuredCount: number
-  charges: { startsAt: string; hours: number; cleanPercentage: number | null }[]
+  charges: {
+    startsAt: string; hours: number; cleanPercentage: number | null
+    inRecommendedWindow?: boolean | null; comparisonCleanPercentage?: number | null
+  }[]
 }

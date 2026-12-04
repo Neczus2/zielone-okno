@@ -2,7 +2,7 @@ import { useLanguage } from '../i18n/language'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, getChargers, getChargingWindow, getForecast, getStationAvailability } from '../api/client'
-import type { Booking, ChargingPlan } from '../api/types'
+import type { Booking, ChargingPlan, SavedReservation } from '../api/types'
 import { defaultBookingHours, firstFreeStart, getBookingStart, type BookingDraft } from '../calendar/bookingSlots'
 import { getDaySlots } from '../calendar/segments'
 import { BestWindowCard } from '../components/BestWindowCard'
@@ -14,12 +14,13 @@ import { useRequest } from '../hooks/useRequest'
 type Props = {
   token?: string
   booking: BookingDraft | null
+  highlightedReservation?: SavedReservation
   onBookingChange: (booking: BookingDraft | null) => void
   onLoginToBook: (booking: Booking) => void
   onExpired: (token: string) => void
 }
 
-export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, onExpired }: Props) {
+export function CalendarPage({ token, booking, highlightedReservation, onBookingChange, onLoginToBook, onExpired }: Props) {
   const { t, locale } = useLanguage()
   const [windowHours, setWindowHours] = useState(3)
   const [planHours, setPlanHours] = useState(3)
@@ -27,9 +28,10 @@ export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, o
   const [planning, setPlanning] = useState(false)
   const [planRevision, setPlanRevision] = useState(0)
   const [scrollRequest, setScrollRequest] = useState(0)
-  const [dayOffset, setDayOffset] = useState(() => booking?.startsAt
-    ? Math.max(0, Math.round(DateTime.fromISO(booking.startsAt).startOf('day')
-      .diff(DateTime.local().startOf('day'), 'days').days)) : 0)
+  const [dayOffset, setDayOffset] = useState(() => {
+    const start = booking?.startsAt ?? highlightedReservation?.startsAt
+    return start ? Math.round(DateTime.fromISO(start).startOf('day').diff(DateTime.local().startOf('day'), 'days').days) : 0
+  })
   const [plan, setPlan] = useState<ChargingPlan['plan']>(null)
 
   const calendarSection = useRef<HTMLElement>(null)
@@ -76,14 +78,22 @@ export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, o
     chargerName: booking.chargerName ?? bay?.name,
     startsAt: bookingStart?.toUTC().toISO({ suppressMilliseconds: true }) ?? undefined,
     hours: bookingHours,
+    comparisonStartsAt: booking.comparisonStartsAt,
   }
   const selectedEnd = bookingStart && bookingHours ? bookingStart.plus({ hours: bookingHours }).toISO() : null
   const selection = selectedBooking?.chargerId && selectedBooking.startsAt && selectedEnd
     ? { chargerId: selectedBooking.chargerId, start: selectedBooking.startsAt, end: selectedEnd } : undefined
+  const highlighted = highlightedReservation && {
+    chargerId: highlightedReservation.chargerId, start: highlightedReservation.startsAt, end: highlightedReservation.endsAt,
+  }
 
   useEffect(() => {
     if (token && availability.error instanceof ApiError && availability.error.status === 401) onExpired(token)
   }, [availability.error, token, onExpired])
+
+  useEffect(() => {
+    if (highlightedReservation) calendarSection.current?.scrollIntoView?.({ block: 'start' })
+  }, [highlightedReservation])
 
   function refreshAvailability() {
     availability.retry()
@@ -130,7 +140,7 @@ export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, o
 
   return (
     <main className="shell calendar-page">
-      <h1>{t('planCharging')}</h1>
+      <div className="calendar-heading"><h1>{t('calendar')}</h1><p className="muted">{t('stationLocation')}</p></div>
       {success && successStart && successEnd && <p className="status-note" role="status" ref={successStatus} tabIndex={-1}>{t('bookingSuccess', {
         name: success.name, start: successStart.toFormat('ccc, d MMM, HH:mm'),
         end: successEnd.toFormat(successStart.hasSame(successEnd, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm'),
@@ -143,7 +153,7 @@ export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, o
           </div>
           {planning ? <ChargingPlanCard today={now.startOf('day')} hours={planHours} onHoursChange={setPlanHours}
             revision={planRevision} onBook={book} onPlan={showPlan} />
-            : <BestWindowCard {...bestWindow} hours={windowHours} onHoursChange={setWindowHours}
+            : <BestWindowCard {...bestWindow} forecast={forecast.data?.slots} hours={windowHours} onHoursChange={setWindowHours}
               chargerName={quickBookingCharger?.name} bookingAvailability={bookingAvailability}
               retryAvailability={windowChargers.retry}
               onPlan={() => setPlanning(true)}
@@ -163,7 +173,7 @@ export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, o
         <DayCalendar section={calendarSection} scroller={calendarScroller} scrollRequest={scrollRequest}
           day={day} now={now} dayOffset={dayOffset} onDayChange={setDayOffset} cleanestStart={start}
           window={window} busyWindow={allBaysBusy ? bestWindow.data : undefined}
-          selection={selection} windowLoading={!planning && bestWindow.loading}
+          selection={selection ?? highlighted} windowLoading={!planning && bestWindow.loading}
           forecast={forecast.data?.slots ?? []} forecastLoading={forecast.loading || forecast.refreshing}
           forecastError={forecast.error} retryForecast={forecast.retry}
           chargers={chargers} reservations={reservations} loading={availability.loading || availability.refreshing}

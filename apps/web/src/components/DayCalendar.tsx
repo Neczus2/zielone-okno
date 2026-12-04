@@ -1,5 +1,5 @@
 import { useLanguage } from '../i18n/language'
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
 import { getBookingStart } from '../calendar/bookingSlots'
@@ -39,7 +39,7 @@ export function DayCalendar(props: Props) {
   const { day, now, window, windowLoading, chargers, reservations, dayOffset, onDayChange } = props
   const rows = getDaySlots(day)
   const windowChargerId = window?.chargerId ?? chargers.find(({ available }) => available === true)?.id
-  const firstOffset = dayOffset - dayOffset % 7
+  const firstOffset = Math.floor(dayOffset / 7) * 7
   const firstDay = now.startOf('day').plus({ days: firstOffset })
   const cleanestDay = props.cleanestStart && DateTime.fromISO(props.cleanestStart)
   const { scroller, selection } = props
@@ -49,16 +49,19 @@ export function DayCalendar(props: Props) {
   const selectedRow = selectedSegment?.startRow
   const dayKey = day.toISODate()
   const previousScroll = useRef<{ day: string | null; selected: boolean }>(undefined)
+  const [expandedDay, setExpandedDay] = useState<{ day: string | null; scrollRequest?: number }>()
+  const fullDay = expandedDay?.day === dayKey && expandedDay.scrollRequest === props.scrollRequest
+  const currentRow = rows.findIndex((time) => time.toMillis() >= now.toMillis())
 
   useEffect(() => {
     const closingSelection = previousScroll.current?.selected && selectedRow === undefined
       && previousScroll.current.day === dayKey
     previousScroll.current = { day: dayKey, selected: selectedRow !== undefined }
-    const scrollRow = selectedRow ?? windowRow
+    const scrollRow = selectedRow ?? windowRow ?? currentRow
     const container = scroller.current
-    if (!container || closingSelection || (windowLoading && scrollRow === undefined)) return
-    container.scrollTop = (scrollRow === undefined ? 14 : Math.max(0, scrollRow - 2)) * rowHeight
-  }, [scroller, dayKey, selectedRow, windowRow, windowLoading, props.scrollRequest])
+    if (!container || fullDay || closingSelection || (windowLoading && selectedRow === undefined && windowRow === undefined)) return
+    container.scrollTop = Math.max(0, scrollRow - 4) * rowHeight
+  }, [scroller, dayKey, selectedRow, windowRow, fullDay, currentRow, windowLoading, props.scrollRequest])
   const hasForecast = props.forecast.some(({ start, end }) =>
     Date.parse(start) < day.plus({ days: 1 }).toMillis() && Date.parse(end) > day.toMillis())
 
@@ -67,56 +70,60 @@ export function DayCalendar(props: Props) {
       <div className="calendar-toolbar">
         <div>
           <h2 id="calendar-title">{t('calendarAll')}</h2>
-          <p className="muted">{t('localTime', { zone: now.zoneName ?? '' })}</p>
         </div>
-        <div className="day-controls" aria-label={t('chooseDay')} role="group">
+        <button type="button" onClick={(event) => props.onNewBooking(event.currentTarget)}>{t('bookingTitle')}</button>
+      </div>
+      <div className="day-navigation">
+        <div className="day-arrow">
           <button type="button" aria-label={t('previousDay')} disabled={dayOffset === 0}
             onClick={() => onDayChange(dayOffset - 1)}>‹</button>
-          <button type="button" onClick={() => onDayChange(0)}>{t('today')}</button>
-          <button type="button" aria-label={t('nextDay')}
-            onClick={() => onDayChange(dayOffset + 1)}>›</button>
+        </div>
+        <div className="day-picker" role="group" aria-label={t('calendarDay')}>
+          {Array.from({ length: 7 }, (_, index) => {
+            const date = firstDay.plus({ days: index })
+            const hasWindow = cleanestDay && date.hasSame(cleanestDay, 'day')
+            return (
+              <button type="button" key={date.toISODate()} aria-pressed={dayOffset === firstOffset + index}
+                aria-current={date.hasSame(now, 'day') ? 'date' : undefined}
+                aria-label={date.toFormat('cccc, d MMMM yyyy')} aria-description={hasWindow ? t('cleanestWindow') : undefined}
+                onClick={() => onDayChange(firstOffset + index)}>
+                <span>{date.toFormat('ccc')}</span><strong>{date.day}</strong>
+                {hasWindow && <span className="day-window-mark" aria-hidden="true" />}
+              </button>
+            )
+          })}
+        </div>
+        <div className="day-arrow">
+          <button type="button" aria-label={t('nextDay')} onClick={() => onDayChange(dayOffset + 1)}>›</button>
         </div>
       </div>
-      <div className="day-picker" role="group" aria-label={t('calendarDay')}>
-        {Array.from({ length: 7 }, (_, index) => {
-          const date = firstDay.plus({ days: index })
-          const hasWindow = cleanestDay && date.hasSame(cleanestDay, 'day')
-          return (
-            <button type="button" key={date.toISODate()} aria-pressed={dayOffset === firstOffset + index}
-              aria-label={date.toFormat('cccc, d MMMM yyyy')} aria-description={hasWindow ? t('cleanestWindow') : undefined}
-              onClick={() => onDayChange(firstOffset + index)}>
-              <span>{date.toFormat('ccc')}</span><strong>{date.day}</strong>
-              {hasWindow && <span className="day-window-mark" aria-hidden="true" />}
-            </button>
-          )
-        })}
-      </div>
       <div className="calendar-summary">
-        <p>{day.toFormat('cccc, d MMMM yyyy')}</p>
-        <ul className="legend" aria-label={t('legend')}>
-          <li><span className="key-free" />{t('free')}</li>
-          <li><span className="key-busy" />{t('busy')}</li>
-          <li><span className="key-own" />{t('ownBooking')}</li>
-          <li><span className="key-window" />{t(window?.chargerId ? 'bestFree' : 'cleanestWindow')}</li>
-        </ul>
+        <div>
+          <p><strong>{day.toFormat('cccc, d MMMM yyyy')}</strong></p>
+          <p className="muted">{t('localTime', { zone: now.zoneName ?? '' })}</p>
+        </div>
+        <button type="button" aria-expanded={fullDay}
+          onClick={() => setExpandedDay(fullDay ? undefined : { day: dayKey, scrollRequest: props.scrollRequest })}>
+          {t(fullDay ? 'compactCalendar' : 'fullCalendar')}
+        </button>
       </div>
       {busySegment && <p className="calendar-window-note">{t('cleanestAllBusy')}</p>}
-      <ul className="legend purity-legend" aria-label={t('purity')}>
-        <li><strong>{t('purity')}</strong></li>
-        {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
-        <li><span className="purity-missing" />{t('noForecast')}</li>
-      </ul>
+      <details className="purity-legend">
+        <summary>{t('purityForecast')}</summary>
+        <ul className="legend" aria-label={t('purity')}>
+          <li><strong>{t('purity')}</strong></li>
+          {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
+          <li><span className="purity-missing" />{t('noForecast')}</li>
+        </ul>
+      </details>
       <div className="forecast-status">{props.forecastLoading ? <p role="status">{t('forecastLoading')}</p> : props.forecastError ? (
         <div className="feedback" role="status">
           <p>{t('forecastError')}</p>
           <button type="button" onClick={props.retryForecast}>{t('retry')}</button>
         </div>
       ) : !hasForecast && <p role="status">{t('noForecastForDay')}</p>}</div>
-      <div className="calendar-booking-action">
-        <button type="button" onClick={(event) => props.onNewBooking(event.currentTarget)}>{t('bookingTitle')}</button>
-      </div>
       <div className="calendar-frame">
-        <div className="calendar-scroll" ref={scroller} tabIndex={0} aria-label={t('calendarHours')}>
+        <div className={`calendar-scroll ${fullDay ? 'calendar-full-day' : ''}`} ref={scroller} tabIndex={0} aria-label={t('calendarHours')}>
           <div className="calendar-grid calendar-days">
             <div className="time-heading">{t('hour')}</div>
             {chargers.map(({ id, name }) => (

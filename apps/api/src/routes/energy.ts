@@ -6,7 +6,7 @@ import { findBestWindow } from '../services/chargingWindow.js'
 import { cleanShare, energyMix, fetchForecast, groupEnergyDays } from '../services/energy.js'
 import { chooseChargingPlan } from '../services/chargingPlan.js'
 import { listPlanChargers } from '../services/chargers.js'
-import { rangeSchema } from '../validation.js'
+import { dateTime, rangeSchema } from '../validation.js'
 
 export const energyRouter = Router()
 
@@ -59,7 +59,8 @@ energyRouter.get('/charging-window', async (request, response) => {
 energyRouter.get('/charging-plan', async (request, response) => {
   const hours = hoursSchema.safeParse(request.query.hours)
   const range = rangeSchema.safeParse(request.query)
-  if (!hours.success || !range.success
+  const excludedStart = dateTime.optional().safeParse(request.query.excludeStart)
+  if (!hours.success || !range.success || !excludedStart.success
       || Date.parse(range.data.to) - Date.parse(range.data.from) > 24 * 3600000) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Podaj czas od 1 do 6 godzin i zakres najwyżej 24 godzin.')
   }
@@ -72,7 +73,8 @@ energyRouter.get('/charging-plan', async (request, response) => {
   const chargers = candidates.length >= hours.data * 2
     ? await listPlanChargers(range.data.from, range.data.to)
     : []
-  const { plan, reason } = chooseChargingPlan(candidates, chargers, hours.data)
+  const { plan, reason } = chooseChargingPlan(candidates, chargers, hours.data,
+    excludedStart.data === undefined ? undefined : Date.parse(excludedStart.data))
   response.json({
     plan,
     reason,

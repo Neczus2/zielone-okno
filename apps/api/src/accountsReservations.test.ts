@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import app from './app.js'
+import * as energy from './services/energy.js'
+import { makeSlot } from './services/energyTestSlots.js'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 vi.mock('./db/pool.js', () => ({ pool: { query } }))
@@ -161,10 +163,34 @@ it('używa userId z tokenu przy tworzeniu i samodzielnie oblicza koniec', async 
     ...reservation, userId: otherUserId,
   }), authorization)
   expect(response.status).toBe(201)
-  expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('insert'), [chargerId, userId, start, end, null])
+  expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('insert'), [chargerId, userId, start, end, null, null, null])
   expect(await response.json()).toEqual({
     reservation: { id: reservationId, chargerId, startsAt: start.toISOString(), endsAt: end.toISOString() },
   })
+})
+
+it('zapisuje rekomendację i oblicza udział porównywanego terminu po stronie API', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+  const forecast = vi.spyOn(energy, 'fetchForecast').mockResolvedValueOnce([
+    makeSlot('2026-12-02T10:00:00Z', 45), makeSlot('2026-12-02T10:30:00Z', 45),
+    makeSlot('2026-12-02T11:00:00Z', 72), makeSlot('2026-12-02T11:30:00Z', 84),
+  ])
+  try {
+    const start = new Date('2026-12-02T11:00:00Z')
+    const end = new Date('2026-12-02T12:00:00Z')
+    query.mockResolvedValueOnce({ rows: [{ id: reservationId, chargerId, startsAt: start, endsAt: end }] })
+    const response = await request('/reservations', 'POST', JSON.stringify({
+      chargerId, startsAt: start.toISOString(), hours: 1, comparisonStartsAt: '2026-12-02T10:00:00Z',
+      comparisonCleanPercentage: 99,
+    }), authorization)
+    expect(response.status).toBe(201)
+    expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('in_recommended_window'),
+      [chargerId, userId, start, end, 78, true, 45])
+  } finally {
+    forecast.mockRestore()
+    vi.useRealTimers()
+  }
 })
 
 it('zwraca 404 przy anulowaniu cudzej rezerwacji', async () => {

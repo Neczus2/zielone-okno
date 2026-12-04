@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import type { Session } from './api/types'
+import type { SavedReservation, Session } from './api/types'
 import { clearSession, readSession, saveSession } from './auth/session'
 import type { BookingDraft } from './calendar/bookingSlots'
 import { Header, type Tab } from './components/Header'
@@ -15,6 +15,7 @@ export default function App() {
   const [active, setActive] = useState<Tab>('calendar')
   const [session, setSession] = useState(readSession)
   const [booking, setBooking] = useState<BookingDraft | null>(null)
+  const [highlightedReservation, setHighlightedReservation] = useState<SavedReservation>()
   const [loginMessage, setLoginMessage] = useState<TextKey>()
   const currentToken = useRef(session?.token)
 
@@ -30,6 +31,7 @@ export default function App() {
   function changeTab(tab: Tab) {
     if (tab === active) return
     setBooking(null)
+    setHighlightedReservation(undefined)
     setLoginMessage(undefined)
     setActive(tab)
   }
@@ -49,11 +51,12 @@ export default function App() {
         clearSession()
         setSession(null)
         setBooking(null)
+        setHighlightedReservation(undefined)
         setLoginMessage(undefined)
         setActive('calendar')
       }} />
       {active === 'calendar' && (
-        <CalendarPage token={session?.token} booking={booking} onExpired={expireSession}
+        <CalendarPage token={session?.token} booking={booking} highlightedReservation={highlightedReservation} onExpired={expireSession}
           onBookingChange={setBooking} onLoginToBook={(next) => {
             setBooking(next)
             setLoginMessage('signInToBook')
@@ -62,13 +65,19 @@ export default function App() {
       )}
       {active === 'login' && <LoginPage focusUsername={!!booking} message={loginMessage && t(loginMessage)} onSuccess={signedIn} />}
       {active === 'energy' && <EnergyPage />}
-      {active === 'analytics' && (
-        <AnalyticsPage token={session?.token} onExpired={expireSession} onLogin={() => changeTab('login')} />
-      )}
-      {active === 'reservations' && (
-        <ReservationsPage token={session?.token} onExpired={expireSession}
-          onLogin={() => changeTab('login')} onCalendar={() => changeTab('calendar')} />
-      )}
+      {(active === 'reservations' || active === 'analytics') && <main className="shell content-page">
+        <h1>{t('myReservations')}</h1>
+        <div className="segmented reservation-views" role="group" aria-label={t('myReservations')}>
+          <button type="button" aria-pressed={active === 'reservations'} onClick={() => changeTab('reservations')}>{t('reservationList')}</button>
+          <button type="button" aria-pressed={active === 'analytics'} onClick={() => changeTab('analytics')}>{t('analytics')}</button>
+        </div>
+        {active === 'analytics' ? <AnalyticsPage token={session?.token} onExpired={expireSession}
+          onLogin={() => changeTab('login')} /> : <ReservationsPage token={session?.token} onExpired={expireSession}
+          onLogin={() => changeTab('login')} onCalendar={(reservation) => {
+            changeTab('calendar')
+            setHighlightedReservation(reservation)
+          }} />}
+      </main>}
     </>
   )
 }

@@ -5,10 +5,15 @@ const CLEAN_PERCENTAGE_THRESHOLD = 60
 
 export async function getAnalytics(userId: string, now: DateTime, days: number | null) {
   const from = days === null ? null : now.minus({ days }).toJSDate()
-  const { rows: charges } = await pool.query<{ startsAt: Date; hours: number; cleanPercentage: number | null }>(`
+  const { rows: charges } = await pool.query<{
+    startsAt: Date; hours: number; cleanPercentage: number | null
+    inRecommendedWindow: boolean | null; comparisonCleanPercentage: number | null
+  }>(`
     select starts_at as "startsAt",
       (extract(epoch from (ends_at - starts_at)) / 3600)::float8 as hours,
-      clean_percentage::float8 as "cleanPercentage"
+      clean_percentage::float8 as "cleanPercentage",
+      in_recommended_window as "inRecommendedWindow",
+      comparison_clean_percentage::float8 as "comparisonCleanPercentage"
     from public.reservations
     where user_id = $1 and ends_at <= $2 and ($3::timestamptz is null or starts_at >= $3)
     order by starts_at
