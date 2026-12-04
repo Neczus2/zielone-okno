@@ -57,3 +57,5 @@ Testy skupiają się na ciągłości prognozy, zmianie czasu, konfliktach rezerw
 ## Vercel
 
 Utwórz dwa projekty z tego samego repozytorium. Ustaw katalog główny `apps/api` dla Expressa i `apps/web` dla Vite. W projekcie API ustaw `DATABASE_URL`, `JWT_SECRET` i `CORS_ORIGIN` (origin frontendu). W projekcie web ustaw `VITE_API_URL` na adres API.
+
+Podgląd gałęzi `feat/analityka-rekomendacji` wysyła żądania `/api/*` na własną domenę. Reguła w `apps/web/vercel.json` przekazuje je do podglądu API tej samej gałęzi. Otwórz adres gałęzi po zalogowaniu do Vercela z dostępem do obu projektów. Podgląd API potrzebuje własnej konfiguracji połączenia z bazą z wykonanymi migracjami.
