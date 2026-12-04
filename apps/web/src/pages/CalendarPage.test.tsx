@@ -138,3 +138,38 @@ it('po zalogowaniu gościa wznawia wybór i po zapisie przenosi fokus na komunik
   await waitFor(() => expect(screen.getByText(/Zarezerwowano stanowisko C/)).toHaveFocus())
   localStorage.removeItem('zielone-okno-session')
 })
+
+it('oznacza zajęte najczystsze okno i przenosi do panelu stanowisko wybrane z wyniku planowania', async () => {
+  const plan = { ...bestWindow, start: '2026-12-01T16:00:00Z', end: '2026-12-01T19:00:00Z', chargerId: 'A', chargerName: 'A' }
+  const planHours = vi.fn()
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
+    if (url.pathname === '/api/forecast') return Response.json({ slots: [] })
+    if (url.pathname === '/api/chargers/availability') return Response.json({ chargers })
+    if (url.pathname === '/api/chargers') {
+      const isPlan = url.searchParams.get('from') === plan.start
+      return Response.json({ chargers: chargers.map((bay) => ({ ...bay, available: isPlan && ['A', 'C'].includes(bay.id) })) })
+    }
+    if (url.pathname === '/api/charging-plan') {
+      planHours(url.searchParams.get('hours'))
+      return Response.json({ plan, reason: null, forecastUntil: null })
+    }
+    return Response.json({ ...bestWindow, hours: Number(url.searchParams.get('hours')) })
+  }))
+  const { container } = renderCalendar()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Pokaż w kalendarzu' }))
+  expect(await screen.findByText(/Najczystsze okno · wszystkie stanowiska/)).toBeInTheDocument()
+  expect(container.querySelector('.time-scale .window-time-marker')).toBeInTheDocument()
+  await user.click(screen.getByText('5 h'))
+  await user.click(screen.getByRole('button', { name: 'Zaplanuj termin', pressed: false }))
+  const bays = await screen.findByRole('combobox', { name: 'Stanowisko' })
+  expect(within(bays).getAllByRole('option').map((option) => option.textContent)).toEqual(['A', 'C'])
+  expect(planHours).toHaveBeenLastCalledWith('3')
+  await user.selectOptions(bays, 'C')
+  await user.click(screen.getByRole('button', { name: 'Zarezerwuj' }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByRole('button', { name: 'Stanowisko C' })).toHaveAttribute('aria-pressed', 'true')
+  expect(dialog.getByRole('option', { name: '17:00' })).toHaveProperty('selected', true)
+  expect(dialog.getByRole('radio', { name: '3 h' })).toBeChecked()
+})

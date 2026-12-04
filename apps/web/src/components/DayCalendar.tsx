@@ -18,6 +18,7 @@ type Props = {
   onDayChange: (day: number) => void
   cleanestStart?: string
   window?: { start: string; end: string; chargerId?: string }
+  busyWindow?: { start: string; end: string }
   selection?: { start: string; end: string; chargerId: string }
   forecast: ForecastSlot[]
   forecastLoading?: boolean
@@ -43,7 +44,8 @@ export function DayCalendar(props: Props) {
   const cleanestDay = props.cleanestStart && DateTime.fromISO(props.cleanestStart)
   const { scroller, selection } = props
   const selectedSegment = selection && getSegment(selection.start, selection.end, day)
-  const windowRow = window && getSegment(window.start, window.end, day)?.startRow
+  const busySegment = props.busyWindow && getSegment(props.busyWindow.start, props.busyWindow.end, day)
+  const windowRow = (window && getSegment(window.start, window.end, day)?.startRow) ?? busySegment?.startRow
   const selectedRow = selectedSegment?.startRow
   const dayKey = day.toISODate()
   const previousScroll = useRef<{ day: string | null; selected: boolean }>(undefined)
@@ -98,6 +100,7 @@ export function DayCalendar(props: Props) {
           <li><span className="key-window" />{t(window?.chargerId ? 'bestFree' : 'cleanestWindow')}</li>
         </ul>
       </div>
+      {busySegment && <p className="calendar-window-note">{t('cleanestAllBusy')}</p>}
       <ul className="legend purity-legend" aria-label={t('purity')}>
         <li><strong>{t('purity')}</strong></li>
         {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
@@ -127,6 +130,8 @@ export function DayCalendar(props: Props) {
                   {formatSlotTime(start)}
                 </div>
               ))}
+              {busySegment && <span className="window-outline window-time-marker"
+                style={{ top: busySegment.startRow * rowHeight, height: busySegment.rowCount * rowHeight }} />}
             </div>
             <PurityStrip key={dayKey} day={day} slots={props.forecast} totalRows={rows.length} />
             {chargers.map(({ id, name }) => {

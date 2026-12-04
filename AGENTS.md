@@ -99,13 +99,13 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Kalendarz pokazuje jeden dzień na czterech stanowiskach, również na telefonie. Pasek nad siatką pokazuje siedem dat z zaznaczeniem wybranego dnia i dnia najczystszego okna.
 - Pasek prognozy jest osobny od bloków rezerwacji i pokazuje udział czystej energii w półgodzinnych przedziałach. Obok legendy widać ładowanie, błąd z ponowieniem lub brak danych w wybranym dniu. Błąd prognozy nie blokuje ręcznej rezerwacji.
 - Pola: wolne, "Zajęte", "Twoja rezerwacja". Najlepsze okno to zielona ramka.
-- Kalendarz obejmuje całą dobę, przewija się do okna, obsługuje start o :30 i okno przez północ. Strzałki zmieniają datę o jeden dzień, a „Dziś” przywraca dzisiejszą datę i pierwsze siedem dni.
+- Kalendarz obejmuje całą lokalną dobę na osi rzeczywistych półgodzin, przewija się do okna i dzieli przedziały przez północ. Powtórzone godziny pokazuje z przesunięciem UTC. Strzałki zmieniają datę o jeden dzień, a „Dziś” przywraca dzisiejszą datę i pierwsze siedem dni.
 - Poza dziś, jutrem i pojutrzem: "brak prognozy", rezerwacja nadal możliwa.
 - Dni miksu liczymy wg Londynu, godziny w kalendarzu pokazujemy w czasie użytkownika (z podpisem).
-- Szybka rezerwacja najczystszego okna wybiera pierwsze stanowisko z potwierdzoną dostępnością. Z karty można przejść do dnia i godziny okna w kalendarzu.
-- Kliknięcie siatki lub ręczny formularz dostępny z klawiatury otwiera potwierdzenie. Formularz pomija przeszłe i nieistniejące godziny oraz terminy kolidujące z rezerwacjami.
-- Otwarcie potwierdzenia ustawia dzień rezerwacji i blokuje zapis do końca pobierania dostępności. Po konflikcie można wybrać drugą minutę lub rozwinąć formularz na tym samym dniu i stanowisku.
-- Gość przechodzi do logowania z fokusem na nazwie użytkownika. Po anulowaniu fokus wraca do przycisku lub siatki, a po udanym zapisie trafia na komunikat.
+- Karty najczystszego okna i „Zaplanuj termin” mają osobne wybory długości. Szybka rezerwacja wybiera pierwsze potwierdzone wolne stanowisko. Planer pozwala wskazać stanowisko wolne przez cały wynikowy przedział. Przy zajętości wszystkich stanowisk najczystsze okno widać przy osi czasu wraz z komunikatem.
+- Kliknięcie półgodziny lub „Nowa rezerwacja” otwiera wspólny panel dostępny z klawiatury, na telefonie przy dolnej krawędzi. Wybiera się stanowisko, start, a potem długość. Opcje bez wolnej godziny albo kolidujące długości są wyłączone z powodem. Domyślna długość to najdłuższa dostępna do 3 h, a karty przekazują gotowe wartości.
+- Panel zaznacza wybór na siatce, pokazuje koniec i średnią czystej energii przy pełnym pokryciu prognozą. Zapis czeka na dostępność dnia rezerwacji. Błąd ma akcję ponowienia, a po konflikcie 409 odświeżamy dane i zachowujemy wybór do korekty w panelu.
+- Gość przy zapisie przechodzi do logowania z fokusem na nazwie użytkownika i wraca do panelu z tym samym wyborem. Po anulowaniu fokus wraca do przycisku lub siatki, a po udanym zapisie trafia na komunikat.
 - Czytelne komunikaty błędów, np. o zajętym terminie.
 - Widok miksu: 3 dni, wskazany najczystszy.
 - Analityka pokazuje godziny według lokalnej daty startu ładowania. W krótkich okresach słupek oznacza dzień, a w całej historii tydzień od poniedziałku. Puste okresy pozostają na osi, a pod wykresem jest rozwijana tabela ładowań.
