@@ -21,11 +21,12 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
   const dialog = useRef<HTMLDialogElement>(null)
   const initialStart = DateTime.fromISO(booking.startsAt).setLocale(locale)
   const [minute, setMinute] = useState(initialStart.minute)
+  const [rejectedMinutes, setRejectedMinutes] = useState<number[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<Error | TextKey>()
   const start = initialStart.set({ minute })
   const end = start.plus({ hours: booking.hours })
-  const blocked = (time: DateTime) => time.toMillis() < Date.now()
+  const blocked = (time: DateTime) => rejectedMinutes.includes(time.minute) || time.toMillis() < Date.now()
     || overlapsReservation(time, booking.hours, reservations ?? [])
   const endLabel = end.toFormat(start.hasSame(end, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm')
 
@@ -45,7 +46,7 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
       return
     }
 
-    if (blocked(start) || error === 'bookingConflict') return
+    if (blocked(start)) return
 
     setSubmitting(true)
     setError(undefined)
@@ -56,6 +57,7 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
       if (error instanceof ApiError && error.status === 401) {
         onExpired(token)
       } else if (error instanceof ApiError && error.status === 409) {
+        setRejectedMinutes((previous) => [...previous, minute])
         setError('bookingConflict')
         onConflict()
       } else {
@@ -76,7 +78,10 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
         <h2 id="booking-title">{t('bookingTitle')}</h2>
         <p><strong>{t('charger', { name: booking.chargerName })}</strong> · {start.toFormat('cccc, d MMMM yyyy')}</p>
         <label>{t('bookingStart')}
-          <select value={minute} disabled={submitting} onChange={(event) => setMinute(Number(event.target.value))}>
+          <select value={minute} disabled={submitting} onChange={(event) => {
+            setMinute(Number(event.target.value))
+            if (error === 'bookingConflict') setError(undefined)
+          }}>
             {[0, 30].map((value) => (
               <option key={value} value={value}
                 disabled={blocked(initialStart.set({ minute: value }))}>
@@ -92,7 +97,7 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
           <button type="button" onClick={onClose} disabled={submitting}>{t('cancel')}</button>
           {error === 'bookingConflict' && onChooseAnother && <button type="button"
             onClick={() => onChooseAnother(start.toJSDate().toISOString())}>{t('chooseAnotherSlot')}</button>}
-          <button className="primary-button" disabled={submitting || blocked(start) || error === 'bookingConflict'}>
+          <button className="primary-button" disabled={submitting || blocked(start)}>
             {submitting ? t('bookPending') : t('book')}
           </button>
         </div>

@@ -38,6 +38,26 @@ it('przy konflikcie odświeża dostępność i zostawia dialog otwarty', async (
   expect(onChooseAnother).toHaveBeenCalledWith('2026-12-02T10:00:00.000Z')
 })
 
+it('po 409 blokuje odrzuconą minutę i pozwala zarezerwować drugą', async () => {
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({}, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ reservation: {} }, { status: 201 }))
+  vi.stubGlobal('fetch', fetcher)
+  const { onSuccess } = open()
+  const submit = screen.getByRole('button', { name: 'Zarezerwuj' })
+  await userEvent.click(submit)
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(submit).toBeDisabled()
+  expect(screen.getByRole('option', { name: '11:00' })).toBeDisabled()
+  await userEvent.click(submit)
+  expect(fetcher).toHaveBeenCalledOnce()
+
+  await userEvent.selectOptions(screen.getByLabelText('Początek ładowania'), '30')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await userEvent.click(submit)
+  expect(onSuccess).toHaveBeenCalledWith('2026-12-02T10:30:00Z', '2026-12-02T12:30:00Z')
+})
+
 it('zgłasza wygaśnięcie sesji z użytym tokenem', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({}, { status: 401 })))
   const { onExpired } = open()
