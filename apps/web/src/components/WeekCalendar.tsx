@@ -1,5 +1,5 @@
 import { useLanguage } from '../i18n/language'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
 import { overlapsReservation } from '../calendar/bookingSlots'
@@ -12,6 +12,8 @@ const rows = Array.from({ length: 48 }, (_, index) => index)
 
 type Props = {
   hours: number
+  manualDetails: RefObject<HTMLDetailsElement | null>
+  manualTarget?: { startsAt: string; chargerId: string }
   days: DateTime[]
   now: DateTime
   mobileDay: number
@@ -40,11 +42,11 @@ export function WeekCalendar(props: Props) {
   const columns = props.dayChargers
     ? props.dayChargers.map((charger) => ({ day: days[0], charger }))
     : days.map((day) => ({ day, charger: undefined }))
-  const [manualBay, setManualBay] = useState<string>()
-  const [manualDay, setManualDay] = useState<string>()
+  const [manualBay, setManualBay] = useState<{ target: typeof props.manualTarget; id: string }>()
+  const [manualDay, setManualDay] = useState<{ target: typeof props.manualTarget; date: string }>()
   const [manualStart, setManualStart] = useState('')
-  const bay = props.dayChargers?.find(({ id }) => id === manualBay) ?? props.dayChargers?.[0]
-  const date = days.find((day) => day.toISODate() === manualDay) ?? days[mobileDay]
+  const bay = props.dayChargers?.find(({ id }) => id === (manualBay && manualBay.target === props.manualTarget ? manualBay.id : props.manualTarget?.chargerId)) ?? props.dayChargers?.[0]
+  const date = days.find((day) => day.toISODate() === (manualDay && manualDay.target === props.manualTarget ? manualDay.date : undefined)) ?? days[mobileDay]
   const busy = dayMode && bay ? props.dayReservations?.[bay.id] : reservations
   const options = rows.flatMap((index) => {
     const hour = Math.floor(index / 2)
@@ -110,18 +112,18 @@ export function WeekCalendar(props: Props) {
           </button>
         ))}
       </div>}
-      <details className="manual-booking">
+      <details className="manual-booking" ref={props.manualDetails}>
         <summary>{t('manualBooking')}</summary>
         <form className="action-group" onSubmit={(event) => {
           event.preventDefault()
           if (chosenStart && !props.loading && !props.error) props.onBook(chosenStart, bay?.id)
         }}>
           {dayMode ? <label>{t('chargers')}
-            <select value={bay?.id ?? ''} onChange={(event) => setManualBay(event.target.value)}>
+            <select value={bay?.id ?? ''} onChange={(event) => setManualBay({ target: props.manualTarget, id: event.target.value })}>
               {props.dayChargers?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label> : <label>{t('chooseDay')}
-            <select value={date.toISODate() ?? ''} onChange={(event) => setManualDay(event.target.value)}>
+            <select value={date.toISODate() ?? ''} onChange={(event) => setManualDay({ target: props.manualTarget, date: event.target.value })}>
               {days.map((day) => <option key={day.toISODate()} value={day.toISODate() ?? ''}>{day.toFormat('ccc, d MMM')}</option>)}
             </select>
           </label>}
@@ -132,7 +134,7 @@ export function WeekCalendar(props: Props) {
               {options.map((iso) => <option key={iso} value={iso}>{iso.slice(11, 16)}</option>)}
             </select>
           </label>
-          <button type="submit" disabled={!chosenStart || props.loading || !!props.error}>{t('book')}</button>
+          <button type="submit" disabled={!chosenStart || props.loading || !!props.error}>{t('chooseSlot')}</button>
         </form>
       </details>
       <div className="calendar-frame">
