@@ -1,6 +1,7 @@
 import cors from 'cors'
 import express, { type ErrorRequestHandler } from 'express'
 import { DateTime } from 'luxon'
+import { z } from 'zod'
 import { ApiError } from './errors.js'
 import { requireAuth } from './middleware/auth.js'
 import { authRouter } from './routes/auth.js'
@@ -10,6 +11,7 @@ import { reservationsRouter } from './routes/reservations.js'
 import { getAnalytics } from './services/analytics.js'
 
 const app = express()
+const analyticsPeriod = z.enum(['3', '7', '14', '30', 'all']).default('30')
 
 app.use(cors({ origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173' }))
 app.use(express.json())
@@ -21,11 +23,11 @@ app.get('/api/health', (_request, response) => {
 app.use('/api/auth', authRouter)
 app.use('/api/chargers', chargersRouter)
 app.use('/api/reservations', reservationsRouter)
-app.get('/api/analytics', requireAuth, async (_request, response) => {
+app.get('/api/analytics', requireAuth, async (request, response) => {
   const userId: string = response.locals.userId
-  const period = _request.query.period ?? '30'
-  if (period !== '30' && period !== 'all') throw new ApiError(400, 'VALIDATION_ERROR', 'Nieprawidłowy okres analityki.')
-  response.json(await getAnalytics(userId, DateTime.now(), period))
+  const period = analyticsPeriod.safeParse(request.query.period)
+  if (!period.success) throw new ApiError(400, 'VALIDATION_ERROR', 'Nieprawidłowy okres analityki.')
+  response.json(await getAnalytics(userId, DateTime.utc(), period.data === 'all' ? null : Number(period.data)))
 })
 app.use('/api', energyRouter)
 

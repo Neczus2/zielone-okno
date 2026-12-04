@@ -39,9 +39,13 @@ export type EnergyDay = {
   sources: { fuel: string; percentage: number }[]
 }
 
+export type AnalyticsPeriod = '3' | '7' | '14' | '30' | 'all'
+
 export type Analytics = {
   count: number
   hours: number
   cleanPercentage: number | null
-  charges: { startsAt: string; cleanPercentage: number }[]
+  cleanCount: number
+  measuredCount: number
+  charges: { startsAt: string; hours: number; cleanPercentage: number | null }[]
 }

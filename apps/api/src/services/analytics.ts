@@ -1,26 +1,32 @@
-﻿import { DateTime } from 'luxon'
+import type { DateTime } from 'luxon'
 import { pool } from '../db/pool.js'
 
-export async function getAnalytics(userId: string, now: DateTime, period: '30' | 'all') {
-  const end = now.toJSDate()
-  const from = period === '30' ? now.minus({ days: 30 }).toJSDate() : null
-  const { rows } = await pool.query<{
-    count: number
-    hours: number
-    cleanPercentage: number | null
-    charges: { startsAt: string; cleanPercentage: number }[]
-  }>(`
-    with completed as (
-      select starts_at, clean_percentage, extract(epoch from (ends_at - starts_at)) / 3600 as hours
-      from public.reservations
-      where user_id = $1 and ends_at <= $2 and ($3::timestamptz is null or starts_at >= $3)
-    )
-    select count(*)::int as count, coalesce(sum(hours), 0)::float8 as hours,
-      (sum(hours * clean_percentage) /
-        nullif(sum(hours) filter (where clean_percentage is not null), 0))::float8 as "cleanPercentage",
-      coalesce(json_agg(json_build_object('startsAt', starts_at, 'cleanPercentage', clean_percentage)
-        order by starts_at) filter (where clean_percentage is not null), '[]'::json) as charges
-    from completed
-  `, [userId, end, from])
-  return rows[0]
+const CLEAN_PERCENTAGE_THRESHOLD = 60
+
+export async function getAnalytics(userId: string, now: DateTime, days: number | null) {
+  const from = days === null ? null : now.minus({ days }).toJSDate()
+  const { rows: charges } = await pool.query<{ startsAt: Date; hours: number; cleanPercentage: number | null }>(`
+    select starts_at as "startsAt",
+      (extract(epoch from (ends_at - starts_at)) / 3600)::float8 as hours,
+      clean_percentage::float8 as "cleanPercentage"
+    from public.reservations
+    where user_id = $1 and ends_at <= $2 and ($3::timestamptz is null or starts_at >= $3)
+    order by starts_at
+  `, [userId, now.toJSDate(), from])
+
+  let hours = 0
+  let measuredHours = 0
+  let weightedShare = 0
+  let measuredCount = 0
+  let cleanCount = 0
+  for (const charge of charges) {
+    hours += charge.hours
+    if (charge.cleanPercentage === null) continue
+    measuredCount += 1
+    if (charge.cleanPercentage >= CLEAN_PERCENTAGE_THRESHOLD) cleanCount += 1
+    measuredHours += charge.hours
+    weightedShare += charge.hours * charge.cleanPercentage
+  }
+  const cleanPercentage = measuredHours ? weightedShare / measuredHours : null
+  return { count: charges.length, hours, cleanPercentage, cleanCount, measuredCount, charges }
 }

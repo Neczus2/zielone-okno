@@ -40,6 +40,45 @@ function request(path: string, method: string, body?: string, auth?: string) {
 }
 
 it.each([
+  ['', 30], ['?period=3', 3], ['?period=7', 7], ['?period=14', 14], ['?period=30', 30], ['?period=all', null],
+])('filtruje zakończone ładowania użytkownika dla okresu %s', async (search, days) => {
+  query.mockResolvedValueOnce({ rows: [] })
+  const response = await request('/analytics' + search, 'GET', undefined, authorization)
+  expect(response.status).toBe(200)
+  const [, [, to]] = query.mock.calls[0]
+  expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('user_id = $1 and ends_at <= $2'), [
+    userId, expect.any(Date), days === null ? null : new Date(to.getTime() - days * 86_400_000),
+  ])
+})
+
+it.each(['?period=8', '?period=', '?period=3&period=7'])('odrzuca nieprawidłowy okres %s', async (search) => {
+  const response = await request('/analytics' + search, 'GET', undefined, authorization)
+  expect(response.status).toBe(400)
+  expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_ERROR' } })
+  expect(query).not.toHaveBeenCalled()
+})
+
+it('zalicza dokładnie 60%, liczy średnią ważoną i zachowuje ładowania bez prognozy', async () => {
+  const charges = [
+    { startsAt: '2026-11-28T10:00:00.000Z', hours: 3, cleanPercentage: 60 },
+    { startsAt: '2026-11-29T10:00:00.000Z', hours: 1, cleanPercentage: 40 },
+    { startsAt: '2026-11-30T10:00:00.000Z', hours: 2, cleanPercentage: null },
+  ]
+  query.mockResolvedValueOnce({ rows: charges.map((charge) => ({ ...charge, startsAt: new Date(charge.startsAt) })) })
+  const response = await request('/analytics', 'GET', undefined, authorization)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({
+    count: 3, hours: 6, cleanPercentage: 55, cleanCount: 1, measuredCount: 2, charges,
+  })
+})
+
+it('zwraca pustą średnią, gdy żadne ładowanie nie ma zapisanej prognozy', async () => {
+  query.mockResolvedValueOnce({ rows: [{ startsAt: new Date('2026-11-30T10:00:00Z'), hours: 2, cleanPercentage: null }] })
+  const response = await request('/analytics', 'GET', undefined, authorization)
+  expect(await response.json()).toMatchObject({ hours: 2, cleanPercentage: null, cleanCount: 0, measuredCount: 0 })
+})
+
+it.each([
   ['uszkodzony JSON', '{'],
   ['brak body', undefined],
   ['zła nazwa', JSON.stringify({ ...credentials, username: 'a!' })],

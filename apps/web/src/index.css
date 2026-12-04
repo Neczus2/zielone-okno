@@ -13,6 +13,7 @@
   --selected: #edf5ef;
   --success: #e6f0e9;
   --own: #dce6fa;
+  --chart-other: #6f84c4;
   --on-own: #25395e;
   --purity-0: #dbeade;
   --purity-1: #b6d6bc;
@@ -55,6 +56,7 @@
   --selected: #252D29;
   --success: #26342D;
   --own: #33486f;
+  --chart-other: #6b83bd;
   --on-own: #ebf1ff;
   --purity-0: #263d30;
   --purity-1: #385e46;
@@ -321,7 +323,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .account-mode [aria-pressed='true'], button.primary-button { background: var(--accent-fill); color: var(--on-accent); }
 .account-form, .account-form label { display: grid; gap: 8px; }
 .account-form { gap: 14px; }
-.account-form input, .account-form select {
+.account-form input, .account-form select, .analytics-period select {
   width: 100%; padding: 8px 10px; min-height: 44px;
   font: inherit; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 7px;
@@ -361,22 +363,37 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 .energy-sources i { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 2px; }
 .analytics-panel { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-.analytics-metrics, .analytics-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
-.analytics-metrics { margin: 0; }
+.analytics-period { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-self: start; }
+.analytics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+@media (min-width: 760px) {
+  .analytics-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .analytics-metrics dd { margin: 4px 0 0; font-size: 1.25rem; font-weight: 700; }
-.analytics-chart { margin: 0; padding: 0; list-style: none; }
-.analytics-chart li { display: grid; grid-template-columns: 90px minmax(0, 1fr) 56px; gap: 8px; align-items: center; padding-block: 4px; }
-.analytics-chart li strong { text-align: end; }
-.analytics-bar { display: block; height: 10px; background: var(--bg); border-radius: 3px; overflow: hidden; }
-.analytics-bar span { display: block; height: 100%; background: var(--green); }
-.hourly-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px;
-  align-items: end; height: 125px; border-bottom: 1px solid var(--line); }
-.hourly-bars span { min-height: 1px; background: var(--green); }
-.charge-chart { overflow-x: auto; }
-.charge-chart .hourly-bars { position: relative; min-width: max(100%, 12rem); width: max-content; }
-.charge-average { position: absolute; inset-inline: 0; border-top: 2px dashed var(--ink); pointer-events: none; }
-.hourly-axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
-.hourly-values { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 4px; }
+.charging-hours-chart {
+  --plot-height: 10rem;
+  --plot-padding: .65rem;
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px;
+}
+.charge-axis { position: relative; min-width: 2.75rem; margin-top: var(--plot-padding); height: var(--plot-height); }
+.charge-axis span { position: absolute; inset-inline-end: 0; transform: translateY(50%); white-space: nowrap; }
+.charge-axis, .charge-date { color: var(--muted); font-size: .75rem; }
+.charge-chart-scroll { overflow-x: auto; padding: var(--plot-padding) 0 .4rem; }
+.charge-chart-scroll:focus-visible { outline-offset: -2px; }
+.charge-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3.75rem, 1fr); }
+.charge-stack {
+  height: var(--plot-height); display: flex; flex-direction: column; justify-content: end;
+  padding-inline: 18%; border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(to bottom, var(--line) 0 1px, var(--surface) 1px 25%);
+}
+.charge-date { display: block; padding-block: 4px; text-align: center; }
+.charge-clean { background: var(--green); }
+.charge-other { background: var(--chart-other); }
+.charge-missing {
+  background: repeating-linear-gradient(135deg, var(--surface) 0 3px, var(--muted) 3px 4px);
+}
+.charge-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .875rem; }
+.charge-table :is(th, td) { padding: 6px 4px; text-align: start; border-bottom: 1px solid var(--line); }
+.charge-table :is(th, td):not(:first-child) { text-align: end; }
 .analytics-panel summary { cursor: pointer; }
 
 @media (max-width: 719px) {
