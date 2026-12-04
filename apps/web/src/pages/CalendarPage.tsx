@@ -146,7 +146,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
               </div>
             )}
           </section>}
-          <WeekCalendar days={days} now={now} mobileDay={dayMode ? 0 : mobileDay}
+          <WeekCalendar hours={hours} days={days} now={now} mobileDay={dayMode ? 0 : mobileDay}
             onDayChange={(index) => setSelectedDay({ view, index })}
             weekOffset={dayMode ? dayOffset : weekOffset} onWeekChange={(offset) => {
               setSelectedDay(undefined)

@@ -33,6 +33,8 @@ export const pl = {
   book: "Zarezerwuj",
   bookPending: "Rezerwowanie…",
   bookingTitle: "Potwierdź rezerwację",
+  manualBooking: "Wybierz termin ręcznie",
+  noManualStarts: "Brak wolnych godzin",
   bookingStart: "Początek ładowania",
   bookingEnd: "Koniec {time}",
   bookingPast: "Początek rezerwacji nie może być w przeszłości.",

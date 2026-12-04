@@ -1,7 +1,8 @@
 import { useLanguage } from '../i18n/language'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
+import { overlapsReservation } from '../calendar/bookingSlots'
 import { getSegment } from '../calendar/segments'
 import { PurityStrip, purityBands } from './PurityStrip'
 
@@ -10,6 +11,7 @@ const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '
 const rows = Array.from({ length: 48 }, (_, index) => index)
 
 type Props = {
+  hours: number
   days: DateTime[]
   now: DateTime
   mobileDay: number
@@ -38,6 +40,20 @@ export function WeekCalendar(props: Props) {
   const columns = props.dayChargers
     ? props.dayChargers.map((charger) => ({ day: days[0], charger }))
     : days.map((day) => ({ day, charger: undefined }))
+  const [manualBay, setManualBay] = useState<string>()
+  const [manualDay, setManualDay] = useState<string>()
+  const [manualStart, setManualStart] = useState('')
+  const bay = props.dayChargers?.find(({ id }) => id === manualBay) ?? props.dayChargers?.[0]
+  const date = days.find((day) => day.toISODate() === manualDay) ?? days[mobileDay]
+  const busy = dayMode && bay ? props.dayReservations?.[bay.id] : reservations
+  const options = rows.flatMap((index) => {
+    const hour = Math.floor(index / 2)
+    const start = date.set({ hour, minute: index % 2 * 30 })
+    const iso = start.toISO()
+    return iso && start.hour === hour && start.toMillis() >= now.toMillis()
+      && busy && !overlapsReservation(start, props.hours, busy) ? [iso] : []
+  })
+  const chosenStart = options.includes(manualStart) ? manualStart : options[0]
   const scroller = useRef<HTMLDivElement>(null)
   const row = (day: DateTime) => window && getSegment(window.start, window.end, day)?.startRow
   const firstWindowRow = days.map(row).find((value) => value !== undefined)
@@ -94,6 +110,31 @@ export function WeekCalendar(props: Props) {
           </button>
         ))}
       </div>}
+      <details className="manual-booking">
+        <summary>{t('manualBooking')}</summary>
+        <form className="action-group" onSubmit={(event) => {
+          event.preventDefault()
+          if (chosenStart && !props.loading && !props.error) props.onBook(chosenStart, bay?.id)
+        }}>
+          {dayMode ? <label>{t('chargers')}
+            <select value={bay?.id ?? ''} onChange={(event) => setManualBay(event.target.value)}>
+              {props.dayChargers?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label> : <label>{t('chooseDay')}
+            <select value={date.toISODate() ?? ''} onChange={(event) => setManualDay(event.target.value)}>
+              {days.map((day) => <option key={day.toISODate()} value={day.toISODate() ?? ''}>{day.toFormat('ccc, d MMM')}</option>)}
+            </select>
+          </label>}
+          <label>{t('bookingStart')}
+            <select value={chosenStart ?? ''} disabled={!chosenStart || props.loading || !!props.error}
+              onChange={(event) => setManualStart(event.target.value)}>
+              {!chosenStart && <option value="">{t('noManualStarts')}</option>}
+              {options.map((iso) => <option key={iso} value={iso}>{iso.slice(11, 16)}</option>)}
+            </select>
+          </label>
+          <button type="submit" disabled={!chosenStart || props.loading || !!props.error}>{t('book')}</button>
+        </form>
+      </details>
       <div className="calendar-frame">
         <div className="calendar-scroll" ref={scroller} tabIndex={0} aria-label={t('calendarHours')}>
           <div className="calendar-grid calendar-days">

@@ -35,6 +35,8 @@ export const en = {
   book: "Book",
   bookPending: "Booking…",
   bookingTitle: "Confirm booking",
+  manualBooking: "Choose a slot manually",
+  noManualStarts: "No available times",
   bookingStart: "Charging start",
   bookingEnd: "Ends at {time}",
   bookingPast: "A booking cannot start in the past.",

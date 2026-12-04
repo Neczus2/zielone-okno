@@ -7,7 +7,7 @@ it('pokazuje plan w tygodniu tylko na rekomendowanym stanowisku', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   const day = DateTime.fromISO('2026-12-02', { zone: 'Europe/Warsaw' })
   const props = {
-    days: [day], now: day, mobileDay: 0, onDayChange: () => {}, weekOffset: 0,
+    hours: 2, days: [day], now: day, mobileDay: 0, onDayChange: () => {}, weekOffset: 0,
     onWeekChange: () => {}, window: { chargerId: 'b', start: '2026-12-02T10:00:00Z', end: '2026-12-02T12:00:00Z' },
     forecast: [], windowLoading: false, reservations: [], loading: false, retry: () => {}, onBook: () => {},
   }
