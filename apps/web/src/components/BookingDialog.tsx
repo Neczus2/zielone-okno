@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { DateTime } from 'luxon'
-import { ApiError, createReservation } from '../api/client'
+import { ApiError, createReservation, getChargingPlan } from '../api/client'
 import type { Booking, Charger, ForecastSlot, Reservation } from '../api/types'
 import {
   bookingDurations, firstFreeStart, getBookingCleanShare, overlapsReservation, type BookingDraft,
@@ -8,6 +8,7 @@ import {
 import { formatSlotTime } from '../calendar/segments'
 import { useLanguage } from '../i18n/language'
 import { DurationPicker } from './DurationPicker'
+import { useRequest } from '../hooks/useRequest'
 
 type Props = {
   booking: BookingDraft
@@ -36,9 +37,10 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
   const [rejected, setRejected] = useState<Booking>()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<Error>()
+  const [comparisonKey, setComparisonKey] = useState<string>()
   const { chargerId, chargerName, hours } = booking
   const start = booking.startsAt ? DateTime.fromISO(booking.startsAt, { zone: day.zone, locale }) : undefined
-  const startsAt = start?.toUTC().toISO({ suppressMilliseconds: true })
+  const startsAt = start?.toUTC().toISO({ suppressMilliseconds: true }) ?? undefined
   const end = start && hours ? start.plus({ hours }) : undefined
   const now = Date.now()
   const bay = chargers.find(({ id }) => id === chargerId)
@@ -71,6 +73,22 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
   const cleanPercentage = cleanShare === undefined ? undefined : new Intl.NumberFormat(locale, {
     style: 'percent', maximumFractionDigits: 1,
   }).format(cleanShare / 100)
+  const currentComparison = startsAt && hours && cleanShare !== undefined ? `${startsAt}/${hours}` : undefined
+  const compareFrom = day.startOf('day').toJSDate().toISOString()
+  const compareTo = day.startOf('day').plus({ days: 1 }).toJSDate().toISOString()
+  const loadComparison = useCallback((signal: AbortSignal) => getChargingPlan(
+    hours!, { from: compareFrom, to: compareTo }, signal, startsAt,
+  ), [hours, startsAt, compareFrom, compareTo])
+  const comparing = !!currentComparison && comparisonKey === currentComparison
+  const comparison = useRequest(comparing ? loadComparison : null)
+  const alternative = comparison.data?.plan
+  const stationSuggestion = conflict && !status && start && hours
+    ? starts.filter((time) => time.toMillis() >= Math.max(now, start.toMillis()))
+      .map((time) => ({ time, station: chargers.find((charger) =>
+        (time.toMillis() !== start.toMillis() || charger.id !== chargerId)
+        && !overlapsReservation(time, hours, charger.reservations)) }))
+      .find(({ station }) => station)
+    : undefined
 
   useEffect(() => {
     const element = dialog.current
@@ -82,7 +100,7 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
   function changeStartOrBay(next: BookingDraft, time: DateTime | undefined, reservations: Reservation[]) {
     const keepHours = preferredHours && time && time.toMillis() >= Date.now()
       && !overlapsReservation(time, preferredHours, reservations)
-    onChange({ ...next, hours: keepHours ? preferredHours : undefined })
+    onChange({ ...next, hours: keepHours ? preferredHours : undefined, comparisonStartsAt: undefined })
     setError(undefined)
   }
 
@@ -91,7 +109,7 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
     if (status || submitReason || !bay || !startsAt || !start || !hours || !end || start.toMillis() < Date.now()) return
     const endsAt = end.toUTC().toISO({ suppressMilliseconds: true })
     if (!endsAt) return
-    const selected = { chargerId: bay.id, chargerName: bay.name, startsAt, hours }
+    const selected = { chargerId: bay.id, chargerName: bay.name, startsAt, hours, comparisonStartsAt: booking.comparisonStartsAt }
     if (!token) {
       onLogin(selected)
       return
@@ -173,9 +191,43 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
             </select>
           </label>
           {!status && startUnavailable && <p id="booking-start-reason" className="booking-option-reasons">{startUnavailable}</p>}
-          <DurationPicker hours={hours} onChange={(value) => { setError(undefined); onChange({ ...booking, hours: value }) }}
+          <DurationPicker hours={hours} onChange={(value) => { setError(undefined); onChange({ ...booking, hours: value, comparisonStartsAt: undefined }) }}
             unavailable={blockedDurations} blockedBy={durationBlock ? (status ? 'booking-status' : 'booking-start-reason') : undefined} />
           {conflict && <p id="booking-conflict" className="error-text" role="alert">{t('bookingConflict')}</p>}
+          {stationSuggestion?.station && <div className="booking-option-reasons">
+            <p>{t(stationSuggestion.time.toMillis() === start?.toMillis() ? 'sameTimeAlternative' : 'nextTimeAlternative', {
+              name: stationSuggestion.station.name, time: formatSlotTime(stationSuggestion.time.setLocale(locale)),
+            })}</p>
+            <button type="button" onClick={() => {
+              const station = stationSuggestion.station
+              if (!station) return
+              onChange({ chargerId: station.id, chargerName: station.name,
+                startsAt: stationSuggestion.time.toUTC().toISO({ suppressMilliseconds: true })!, hours })
+            }}>{t('chooseAlternative')}</button>
+          </div>}
+          {currentComparison && <div className="booking-comparison">
+            <button type="button" aria-expanded={comparing}
+              onClick={() => setComparisonKey(comparing ? undefined : currentComparison)}>{t('compareBooking')}</button>
+            {comparing && comparison.loading && <p role="status">{t('planLoading')}</p>}
+            {comparing && comparison.error && <div className="feedback">
+              <p role="alert">{errorText(comparison.error)}</p><button type="button" onClick={comparison.retry}>{t('retry')}</button>
+            </div>}
+            {comparing && comparison.data && !alternative && <p role="status">{t('noComparableBooking')}</p>}
+            {comparing && alternative && <>
+              <dl className="comparison-results">
+                <div><dt>{t('currentBooking')}</dt><dd>{start && formatSlotTime(start)} · {cleanPercentage}</dd></div>
+                <div><dt>{t('cleanestAlternative')}</dt><dd>
+                  {formatSlotTime(DateTime.fromISO(alternative.start, { zone: day.zone, locale }))} · {alternative.chargerName} · {
+                    new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(alternative.cleanPercentage / 100)
+                  }</dd></div>
+              </dl>
+              <button type="button" onClick={() => {
+                onChange({ chargerId: alternative.chargerId, chargerName: alternative.chargerName,
+                  startsAt: alternative.start, hours, comparisonStartsAt: startsAt })
+                setComparisonKey(undefined)
+              }}>{t('chooseAlternative')}</button>
+            </>}
+          </div>}
           {error && <p className="error-text" role="alert">{errorText(error, 'bookingFailure')}</p>}
         </div>
         <div className="booking-footer">

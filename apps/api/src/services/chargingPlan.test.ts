@@ -14,6 +14,11 @@ it('wybiera stanowisko z czystszym wolnym terminem', () => {
   expect(result.plan).toMatchObject({ chargerId: 'b', start: slots[2].from, cleanPercentage: 90 })
 })
 
+it('szuka alternatywy z innym startem, zachowując sąsiadujące półgodziny', () => {
+  const result = chooseChargingPlan(slots, [a, b], 1, Date.parse(slots[2].from))
+  expect(result.plan).toMatchObject({ chargerId: 'a', start: slots[1].from, cleanPercentage: 55 })
+})
+
 it('nie łączy przedziałów rozdzielonych rezerwacją', () => {
   expect(chooseChargingPlan(slots.slice(0, 3), [{ ...a, reservations: [busy(1, 1)] }], 1).reason)
     .toBe('NO_FREE_WINDOW')

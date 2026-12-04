@@ -61,9 +61,9 @@ export function getChargingWindow(hours: number, signal: AbortSignal) {
   return request<ChargingWindow>('/api/charging-window', { signal, params: { hours: String(hours) } })
 }
 
-export async function getChargingPlan(hours: number, range: Range, signal: AbortSignal): Promise<ChargingPlan> {
+export async function getChargingPlan(hours: number, range: Range, signal: AbortSignal, excludeStart?: string): Promise<ChargingPlan> {
   const load = (params: Range) => request<ChargingPlan>('/api/charging-plan', {
-    signal, params: { ...params, hours: String(hours) },
+    signal, params: { ...params, hours: String(hours), ...(excludeStart && { excludeStart }) },
   })
   const from = Date.parse(range.from)
   const to = Date.parse(range.to)

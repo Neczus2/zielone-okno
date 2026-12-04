@@ -8,11 +8,12 @@ export type ChargingWindow = {
 }
 
 // Przedziały są posortowane od najwcześniejszego. Każdy trwa pół godziny.
-export function findBestWindow(slots: Slot[], hours: number): ChargingWindow | null {
+export function findBestWindow(slots: Slot[], hours: number, excludedStart?: number): ChargingWindow | null {
   const slotsPerWindow = hours * 2
   let best: ChargingWindow | null = null
 
   for (let start = 0; start + slotsPerWindow <= slots.length; start++) {
+    if (excludedStart !== undefined && Date.parse(slots[start].from) === excludedStart) continue
     const window = slots.slice(start, start + slotsPerWindow)
     const isContinuous = window.every(
       (slot, index) => index === 0 || window[index - 1].to === slot.from,
