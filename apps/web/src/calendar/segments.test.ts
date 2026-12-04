@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
 import { expect, it } from 'vitest'
-import { getSegment } from './segments'
+import { formatSlotTime, getDaySlots, getSegment } from './segments'
 
 const day = DateTime.fromISO('2026-12-01', { zone: 'Europe/Warsaw' })
 const nextDay = day.plus({ days: 1 })
@@ -25,8 +25,19 @@ it('pomija dzień poza przedziałem', () => {
   expect(getSegment('2026-12-03T08:00Z', '2026-12-03T09:00Z', day)).toBeNull()
 })
 
-it('na wiosennej zmianie czasu używa godzin lokalnego zegara', () => {
+it('na wiosennej zmianie czasu pomija nieistniejące półgodziny', () => {
   const springDay = DateTime.fromISO('2026-03-29', { zone: 'Europe/Warsaw' })
+  expect(getDaySlots(springDay)).toHaveLength(46)
   expect(getSegment('2026-03-29T00:30Z', '2026-03-29T01:30Z', springDay))
-    .toEqual({ startRow: 3, rowCount: 4 })
+    .toEqual({ startRow: 3, rowCount: 2 })
+})
+
+it('na jesiennej zmianie czasu rozróżnia oba wystąpienia 02:30', () => {
+  const autumnDay = DateTime.fromISO('2026-10-25', { zone: 'Europe/Warsaw' })
+  const slots = getDaySlots(autumnDay)
+  expect(slots).toHaveLength(50)
+  expect(slots.filter((slot) => slot.hour === 2 && slot.minute === 30).map(formatSlotTime))
+    .toEqual(['02:30 UTC+02:00', '02:30 UTC+01:00'])
+  expect(getSegment('2026-10-25T00:30Z', '2026-10-25T01:30Z', autumnDay))
+    .toEqual({ startRow: 5, rowCount: 2 })
 })

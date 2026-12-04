@@ -1,5 +1,17 @@
 import { DateTime } from 'luxon'
 
+const halfHour = 30 * 60_000
+
+export function getDaySlots(day: DateTime) {
+  const start = day.startOf('day')
+  const count = (start.plus({ days: 1 }).toMillis() - start.toMillis()) / halfHour
+  return Array.from({ length: count }, (_, row) => start.plus({ minutes: row * 30 }))
+}
+
+export function formatSlotTime(time: DateTime) {
+  return time.toFormat(time.getPossibleOffsets().length > 1 ? "HH:mm 'UTC'ZZ" : 'HH:mm')
+}
+
 export function getSegment(startIso: string, endIso: string, day: DateTime) {
   const start = DateTime.fromISO(startIso, { zone: day.zone })
   const end = DateTime.fromISO(endIso, { zone: day.zone })
@@ -10,8 +22,7 @@ export function getSegment(startIso: string, endIso: string, day: DateTime) {
     return null
   }
 
-  // Siatka ma 48 wierszy także przy zmianie czasu, według lokalnego zegara.
-  const startRow = start <= dayStart ? 0 : start.hour * 2 + start.minute / 30
-  const endRow = end >= nextDay ? 48 : end.hour * 2 + end.minute / 30
-  return endRow > startRow ? { startRow, rowCount: endRow - startRow } : null
+  const startRow = Math.max(0, (start.toMillis() - dayStart.toMillis()) / halfHour)
+  const endRow = (Math.min(end.toMillis(), nextDay.toMillis()) - dayStart.toMillis()) / halfHour
+  return { startRow, rowCount: endRow - startRow }
 }

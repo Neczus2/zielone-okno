@@ -3,12 +3,10 @@ import { useEffect, useState, type RefObject } from 'react'
 import { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
 import { overlapsReservation } from '../calendar/bookingSlots'
-import { getSegment } from '../calendar/segments'
+import { formatSlotTime, getDaySlots, getSegment } from '../calendar/segments'
 import { PurityStrip, purityBands } from './PurityStrip'
 
 const rowHeight = 24
-const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0') + ':00')
-const rows = Array.from({ length: 48 }, (_, index) => index)
 
 type Props = {
   section?: RefObject<HTMLElement | null>
@@ -39,6 +37,7 @@ type Props = {
 export function DayCalendar(props: Props) {
   const { t, errorText } = useLanguage()
   const { day, now, window, windowLoading, chargers, reservations, dayOffset, onDayChange } = props
+  const rows = getDaySlots(day)
   const windowChargerId = window?.chargerId ?? chargers.find(({ available }) => available === true)?.id
   const firstOffset = dayOffset - dayOffset % 7
   const firstDay = now.startOf('day').plus({ days: firstOffset })
@@ -47,11 +46,9 @@ export function DayCalendar(props: Props) {
   const [manualStart, setManualStart] = useState('')
   const bay = chargers.find(({ id }) => id === (manualBay && manualBay.target === props.manualTarget ? manualBay.id : props.manualTarget?.chargerId)) ?? chargers[0]
   const busy = bay && reservations?.[bay.id]
-  const options = rows.flatMap((index) => {
-    const hour = Math.floor(index / 2)
-    const start = day.set({ hour, minute: index % 2 * 30 })
+  const options = rows.flatMap((start) => {
     const iso = start.toISO()
-    return iso && start.hour === hour && start.toMillis() >= now.toMillis()
+    return iso && start.toMillis() >= now.toMillis()
       && busy && !overlapsReservation(start, props.hours, busy) ? [iso] : []
   })
   const chosenStart = options.includes(manualStart) ? manualStart : options[0]
@@ -132,7 +129,7 @@ export function DayCalendar(props: Props) {
             <select value={chosenStart ?? ''} disabled={!chosenStart || props.loading || !!props.error}
               onChange={(event) => setManualStart(event.target.value)}>
               {!chosenStart && <option value="">{t('noManualStarts')}</option>}
-              {options.map((iso) => <option key={iso} value={iso}>{iso.slice(11, 16)}</option>)}
+              {options.map((iso) => <option key={iso} value={iso}>{formatSlotTime(DateTime.fromISO(iso))}</option>)}
             </select>
           </label>
           <button type="submit" disabled={!chosenStart || props.loading || !!props.error}>{t('chooseSlot')}</button>
@@ -148,9 +145,10 @@ export function DayCalendar(props: Props) {
           </div>
           <div className="calendar-grid">
             <div className="time-scale" aria-hidden="true">
-              {hours.map((hour) => <div key={hour}>{hour}</div>)}
+              {rows.filter((_, row) => row % 2 === 0)
+                .map((start) => <div key={start.toMillis()}>{formatSlotTime(start)}</div>)}
             </div>
-            <PurityStrip key={dayKey} day={day} slots={props.forecast} />
+            <PurityStrip key={dayKey} day={day} slots={props.forecast} totalRows={rows.length} />
             {chargers.map(({ id, name }) => {
               const busy = reservations?.[id]
               const best = window && windowChargerId === id && getSegment(window.start, window.end, day)
@@ -162,26 +160,23 @@ export function DayCalendar(props: Props) {
                   onClick={(event) => {
                     if (!busy || !(event.target instanceof Element) || event.target.closest('.reservation, .purity-strip')) return
                     const row = Math.floor((event.clientY - event.currentTarget.getBoundingClientRect().top) / rowHeight)
-                    if (row < 0 || row >= rows.length) return
-                    const start = day.set({ hour: Math.floor(row / 2), minute: row % 2 * 30 })
-                    if (start.hour !== Math.floor(row / 2) || start.toMillis() < Date.now()) return
+                    const start = rows[row]
+                    if (!start || start.toMillis() < Date.now()) return
                     const iso = start.toISO()
                     if (iso) props.onBook(iso, id)
                   }}>
                   <div className="day-lines" aria-hidden="true">
-                    {rows.map((index) => <div key={index} />)}
+                    {rows.map((start) => <div key={start.toMillis()} />)}
                   </div>
                   {day.hasSame(now, 'day') && (
-                    <div className="past-time" style={{ height: (now.hour * 2 + now.minute / 30) * rowHeight }} />
+                    <div className="past-time" style={{ height: now.diff(day, 'minutes').minutes / 30 * rowHeight }} />
                   )}
                   {busy?.map((reservation) => {
                     const segment = getSegment(reservation.startsAt, reservation.endsAt, day)
                     if (!segment) return null
-                    const startLabel = day.set({ hour: Math.floor(segment.startRow / 2),
-                      minute: segment.startRow % 2 * 30 }).toFormat('HH:mm')
+                    const startLabel = formatSlotTime(day.plus({ minutes: segment.startRow * 30 }))
                     const endRow = segment.startRow + segment.rowCount
-                    const endLabel = endRow === 48 ? '24:00' : day.set({ hour: Math.floor(endRow / 2),
-                      minute: endRow % 2 * 30 }).toFormat('HH:mm')
+                    const endLabel = endRow === rows.length ? '24:00' : formatSlotTime(day.plus({ minutes: endRow * 30 }))
                     return (
                       <div className={`reservation ${reservation.isOwn ? 'own' : ''}`}
                         key={`${reservation.startsAt}/${reservation.endsAt}`}
