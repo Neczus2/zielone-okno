@@ -58,7 +58,6 @@ export function AnalyticsPage({ token, onLogin, onExpired }: {
   }
 
   return <section className="reservation-content">
-    <h2>{t('analytics')}</h2>
     {!token && <div className="feedback"><p>{t('signInToAnalytics')}</p>
       <button type="button" onClick={onLogin}>{t('signIn')}</button></div>}
     {token && <div className="analytics-periods" role="group" aria-label={t('analyticsPeriod')}>
@@ -72,7 +71,7 @@ export function AnalyticsPage({ token, onLogin, onExpired }: {
     {data && charges.length > 0 && <>
       <dl className="analytics-metrics">
         <div><dt>{t('completedReservations')}</dt><dd>{number.format(data.count)}</dd></div>
-        <div><dt>{t('bookedHours')}</dt><dd>{number.format(data.hours)} h</dd></div>
+        <div><dt>{t('bookedHours')}</dt><dd>{number.format(data.hours)} <small>h</small></dd></div>
         <div><dt>{t('meanClean')}</dt><dd>{data.cleanPercentage === null ? '—' : percent.format(data.cleanPercentage / 100)}</dd></div>
       </dl>
       <p className="muted">{t('savedForecastCoverage', { measured: data.measuredCount, total: data.count })}</p>

@@ -8,7 +8,7 @@ const day = DateTime.fromISO('2026-12-02', { zone: 'Europe/Warsaw' }).setLocale(
 const props = {
   scroller: createRef<HTMLDivElement>(), day, now: day, dayOffset: 0,
   onDayChange: () => {}, cleanestStart: '2026-12-03T10:00:00Z',
-  chargers: [], forecast: [], windowLoading: false, reservations: {}, loading: false, retry: () => {},
+  chargers: [], forecast: [], reservations: {}, loading: false, retry: () => {},
   onBook: () => {}, onNewBooking: () => {},
 }
 
@@ -30,4 +30,13 @@ it('ponawia nieudane pobranie prognozy', () => {
   expect(screen.getByText('Nie udało się pobrać prognozy.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
   expect(retryForecast).toHaveBeenCalledOnce()
+})
+
+it('renderuje sześć godzin i rozwija je do pełnej lokalnej doby', () => {
+  const { container } = render(<DayCalendar {...props} />)
+  expect(container.querySelector('.time-scale')?.children).toHaveLength(6)
+  fireEvent.click(screen.getByRole('button', { name: 'Pokaż całą dobę' }))
+  expect(container.querySelector('.time-scale')?.children).toHaveLength(24)
+  fireEvent.click(screen.getByRole('button', { name: 'Pokaż wybrane godziny' }))
+  expect(container.querySelector('.time-scale')?.children).toHaveLength(6)
 })

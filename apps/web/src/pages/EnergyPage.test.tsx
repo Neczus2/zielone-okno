@@ -25,10 +25,11 @@ it.each([
   }
 })
 
-it('pokazuje źródła od największego udziału', async () => {
+it('grupuje pozostałe źródła i pozwala obejrzeć ich udziały', async () => {
   show([80, 60, 40])
   const [day] = await screen.findAllByRole('article')
   const [first, second] = within(day).getAllByRole('listitem')
   expect(first).toHaveTextContent(/Wiatr.*80/)
-  expect(second).toHaveTextContent(/Gaz.*20/)
+  expect(second).toHaveTextContent(/Inne.*20/)
+  expect(within(day).getByText('Pozostałe źródła').parentElement).toHaveTextContent(/Gaz.*20/)
 })

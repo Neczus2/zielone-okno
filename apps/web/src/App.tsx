@@ -66,7 +66,8 @@ export default function App() {
       {active === 'login' && <LoginPage focusUsername={!!booking} message={loginMessage && t(loginMessage)} onSuccess={signedIn} />}
       {active === 'energy' && <EnergyPage />}
       {(active === 'reservations' || active === 'analytics') && <main className="shell content-page">
-        <h1>{t('myReservations')}</h1>
+        <div className="page-heading"><h1>{t('myReservations')}</h1>
+          <p className="muted">{t('localTime', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}</p></div>
         <div className="segmented reservation-views" role="group" aria-label={t('myReservations')}>
           <button type="button" aria-pressed={active === 'reservations'} onClick={() => changeTab('reservations')}>{t('reservationList')}</button>
           <button type="button" aria-pressed={active === 'analytics'} onClick={() => changeTab('analytics')}>{t('analytics')}</button>

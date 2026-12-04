@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { BestWindowCard } from './BestWindowCard'
 
-const defaults = { loading: false, retry: () => {}, onBook: () => {}, chargerName: 'A', hours: 2, onHoursChange: () => {} }
+const defaults = { loading: false, retry: () => {}, onBook: () => {}, onChooseOtherTime: () => {}, chargerName: 'A', hours: 2, onHoursChange: () => {} }
 const data = {
   hours: 2, start: '2026-12-02T10:00:00Z', end: '2026-12-02T12:00:00Z',
   cleanPercentage: 81.4, availableSlots: 88, expectedSlots: 96,
@@ -13,7 +13,8 @@ const data = {
 it('pokazuje godziny lokalne, polski procent i niepełną prognozę', () => {
   render(<BestWindowCard {...defaults} data={data} />)
   expect(screen.getByRole('heading', { name: 'Najczystsze okno od środy do czwartku' })).toBeInTheDocument()
-  expect(screen.getByText('Wolne stanowisko A')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Stanowisko A')
+  expect(screen.getByText('Wolne przez całe okno')).toBeInTheDocument()
   expect(screen.getByText('11:00')).toBeInTheDocument()
   expect(screen.getByText('13:00')).toBeInTheDocument()
   expect(screen.getByText(/81,4\s*%/)).toBeInTheDocument()
@@ -35,7 +36,8 @@ it('pokazuje błąd 502 i pozwala ponowić pobranie', async () => {
 
 it('przekazuje początek okna, gdy rezerwowanie jest dostępne', async () => {
   const onBook = vi.fn()
-  const { rerender } = render(<BestWindowCard {...defaults} data={data} onBook={onBook} chargerName={undefined} />)
+  const { rerender } = render(<BestWindowCard {...defaults} data={data} onBook={onBook}
+    chargerName={undefined} bookingAvailability="loading" />)
   const button = screen.getByRole('button', { name: 'Zarezerwuj to okno' })
   expect(button).toBeDisabled()
   rerender(<BestWindowCard {...defaults} data={data} onBook={onBook} />)
@@ -43,18 +45,19 @@ it('przekazuje początek okna, gdy rezerwowanie jest dostępne', async () => {
   expect(onBook).toHaveBeenCalledExactlyOnceWith(data.start, expect.any(HTMLButtonElement))
 })
 
-it('gdy wszystkie stanowiska są zajęte, zamiast rezerwacji oferuje planer', async () => {
-  const onPlan = vi.fn()
-  render(<BestWindowCard {...defaults} data={data} chargerName={undefined} onPlan={onPlan} />)
-  expect(screen.getByRole('button', { name: 'Zarezerwuj to okno' })).toBeDisabled()
-  await userEvent.click(screen.getByRole('button', { name: 'Zaplanuj termin' }))
-  expect(onPlan).toHaveBeenCalledOnce()
+it('gdy wszystkie stanowiska są zajęte, przekazuje wybrany dzień i przycisk otwierający panel', async () => {
+  const onChooseOtherTime = vi.fn()
+  render(<BestWindowCard {...defaults} data={data} chargerName={undefined} onChooseOtherTime={onChooseOtherTime} />)
+  expect(screen.queryByRole('button', { name: 'Zarezerwuj to okno' })).not.toBeInTheDocument()
+  const opener = screen.getByRole('button', { name: 'Wybierz inny termin' })
+  await userEvent.click(opener)
+  expect(onChooseOtherTime).toHaveBeenCalledExactlyOnceWith(data.start, opener)
 })
 
 it('po błędzie dostępności blokuje rezerwację i pozwala ponowić pobranie', async () => {
   const retryAvailability = vi.fn()
   render(<BestWindowCard {...defaults} data={data} bookingAvailability="error" retryAvailability={retryAvailability} />)
-  expect(screen.getByRole('button', { name: 'Zarezerwuj to okno' })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Zarezerwuj to okno' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
   expect(retryAvailability).toHaveBeenCalledOnce()
 })

@@ -12,7 +12,7 @@ const starts = getDaySlots(day)
 const bay = { id: 'stacja-a', name: 'A', location: 'London', reservations: [] }
 
 function open(overrides: Partial<React.ComponentProps<typeof BookingDialog>> = {}) {
-  const callbacks = { onClose: vi.fn(), onSuccess: vi.fn(), onConflict: vi.fn(), onExpired: vi.fn(), onLogin: vi.fn() }
+  const callbacks = { onClose: vi.fn(), onSuccess: vi.fn(), onConflict: vi.fn(), onExpired: vi.fn(), onLogin: vi.fn(), onDateChange: vi.fn() }
   function Panel() {
     const [selection, setSelection] = useState(overrides.booking ?? booking)
     return <BookingDialog day={day} starts={starts} chargers={[bay]} forecast={[]} token="token-testowy"
@@ -22,6 +22,31 @@ function open(overrides: Partial<React.ComponentProps<typeof BookingDialog>> = {
   render(<Panel />)
   return callbacks
 }
+
+it('otwiera panel w układzie strony, a po zwężeniu ekranu przełącza go na modal bez utraty wyboru', async () => {
+  const narrow = Object.assign(new EventTarget(), { matches: false })
+  vi.stubGlobal('matchMedia', () => narrow)
+  const inline = vi.spyOn(HTMLDialogElement.prototype, 'show')
+  const modal = vi.spyOn(HTMLDialogElement.prototype, 'showModal')
+  try {
+    open()
+    expect(inline).toHaveBeenCalledOnce()
+    expect(modal).not.toHaveBeenCalled()
+    const duration = screen.getByLabelText('Czas ładowania')
+    await userEvent.selectOptions(duration, '4')
+    duration.focus()
+    act(() => {
+      narrow.matches = true
+      narrow.dispatchEvent(new Event('change'))
+    })
+    expect(modal).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('Czas ładowania')).toHaveValue('4')
+    expect(duration).toHaveFocus()
+  } finally {
+    inline.mockRestore()
+    modal.mockRestore()
+  }
+})
 
 it.each([['00', '10:00'], ['30', '10:30']])('wysyła start :%s w UTC i zgłasza sukces', async (minute, utcTime) => {
   const fetcher = vi.fn(async (_url: URL, init: RequestInit) => {
@@ -56,11 +81,12 @@ it('po 409 zachowuje wybór i pozwala zmienić samą długość', async () => {
   expect(screen.getByRole('dialog')).toHaveAttribute('open')
   expect(screen.getByRole('button', { name: 'Stanowisko A' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('option', { name: '11:00' })).toHaveProperty('selected', true)
-  expect(screen.getByRole('radio', { name: '2 h' })).toBeChecked()
-  expect(screen.getByRole('radio', { name: '2 h' })).toBeDisabled()
+  const duration = screen.getByLabelText('Czas ładowania')
+  expect(duration).toHaveValue('2')
+  expect(screen.getByRole('option', { name: /^2 h · Ten termin jest już zajęty/ })).toBeDisabled()
   expect(submit).toBeDisabled()
 
-  await userEvent.click(screen.getByText('1 h'))
+  await userEvent.selectOptions(duration, '1')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await userEvent.click(submit)
   expect(onSuccess).toHaveBeenCalledWith(
@@ -76,6 +102,7 @@ it('zgłasza wygaśnięcie sesji z użytym tokenem', async () => {
 })
 
 it('wyjaśnia wyłączone stanowisko, start i długość', () => {
+  vi.setSystemTime(new Date('2026-12-02T10:00:00Z'))
   open({ chargers: [
     { ...bay, reservations: [{ startsAt: '2026-12-02T12:00Z', endsAt: '2026-12-02T13:00Z', isOwn: false }] },
     { id: 'b', name: 'B', location: 'London', reservations: [
@@ -85,10 +112,10 @@ it('wyjaśnia wyłączone stanowisko, start i długość', () => {
   expect(screen.getByRole('button', { name: 'Stanowisko B' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Stanowisko B' })).toHaveAccessibleDescription(/Brak wolnej godziny/)
   expect(screen.getByRole('option', { name: '11:30' })).toBeEnabled()
-  expect(screen.getByRole('option', { name: /12:30 · Za mało wolnego czasu/ })).toBeDisabled()
-  expect(screen.getByRole('radio', { name: '2 h' })).toBeEnabled()
-  expect(screen.getByRole('radio', { name: '3 h' })).toBeDisabled()
-  expect(screen.getByRole('radio', { name: '3 h' })).toHaveAccessibleDescription(/Stanowisko zajęte/)
+  expect(screen.getByRole('option', { name: '10:30 · Minęła' })).toBeDisabled()
+  expect(screen.getByRole('option', { name: '12:30 · Brak 1 h' })).toBeDisabled()
+  expect(screen.getByRole('option', { name: '2 h' })).toBeEnabled()
+  expect(screen.getByRole('option', { name: /^3 h · Stanowisko zajęte/ })).toBeDisabled()
 })
 
 it('blokuje kolejne wysłanie podczas zapisu', async () => {
@@ -126,7 +153,7 @@ it('pokazuje średnią i koniec przez północ tylko z kompletną prognozą dla 
   open({ booking: { ...booking, startsAt: first.toISO()!, hours: 1 }, forecast })
   expect(screen.getByText(/Koniec.*00:30/)).toBeInTheDocument()
   expect(screen.getByText(/70\s?% czystej energii/)).toBeInTheDocument()
-  await userEvent.click(screen.getByText('2 h'))
+  await userEvent.selectOptions(screen.getByLabelText('Czas ładowania'), '2')
   expect(screen.getByText('Brak pełnej prognozy.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Zarezerwuj' })).toBeEnabled()
 })

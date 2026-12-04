@@ -1,7 +1,7 @@
 import { useLanguage, type TextKey } from '../i18n/language'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
-import { ApiError, deleteReservation, getReservations } from '../api/client'
+import { ApiError, deleteReservation, getChargers, getReservations } from '../api/client'
 import type { SavedReservation } from '../api/types'
 import { buildIcs } from '../calendar/ics'
 import { useRequest } from '../hooks/useRequest'
@@ -38,13 +38,17 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
   const [status, setStatus] = useState('all')
   const [charger, setCharger] = useState('')
   const [energy, setEnergy] = useState('')
+  const cancelOpener = useRef<HTMLButtonElement>(null)
+  const keepButton = useRef<HTMLButtonElement>(null)
+  const noticeStatus = useRef<HTMLParagraphElement>(null)
   const load = useCallback((signal: AbortSignal) => getReservations(token!, signal), [token])
   const reservations = useRequest(token ? load : null)
+  const station = useRequest(token ? getChargers : null)
   const now = Date.now()
   const list = reservations.data?.reservations ?? []
   const upcoming = list.filter((reservation) => Date.parse(reservation.endsAt) > now)
-  const chargers = [...new Map(list.map(({ chargerId, chargerName }) => [chargerId, chargerName])).entries()]
-    .sort((a, b) => a[1].localeCompare(b[1], locale))
+  const chargers = station.data?.chargers.toSorted((a, b) => a.name.localeCompare(b.name, locale)) ?? []
+  const noReservationsForCharger = !!charger && !list.some(({ chargerId }) => chargerId === charger)
   const hasFilters = status !== 'all' || charger !== '' || energy !== ''
   const filtered = list.filter((reservation) => {
     const active = Date.parse(reservation.endsAt) > now
@@ -92,6 +96,19 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
     if (token && reservations.error instanceof ApiError && reservations.error.status === 401) onExpired(token)
   }, [reservations.error, token, onExpired])
 
+  useEffect(() => {
+    if (confirmId) keepButton.current?.focus()
+  }, [confirmId])
+
+  useEffect(() => {
+    if (notice) noticeStatus.current?.focus()
+  }, [notice])
+
+  function keepReservation() {
+    setConfirmId(undefined)
+    requestAnimationFrame(() => cancelOpener.current?.focus())
+  }
+
   async function cancel(id: string) {
     if (!token || submitting) return
     setSubmitting(true)
@@ -125,7 +142,7 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
           <button type="button" onClick={onLogin}>{t('signIn')}</button>
         </div>
       )}
-      {notice && <p className="status-note" role="status">{t(notice)}</p>}
+      {notice && <p className="status-note" role="status" ref={noticeStatus} tabIndex={-1}>{t(notice)}</p>}
       {error && <p className="error-text" role="alert">{typeof error === 'string' ? t(error) : errorText(error, 'cancelError')}</p>}
       {reservations.loading && <p role="status">{t('bookingsLoading')}</p>}
       {reservations.error && (
@@ -134,41 +151,46 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
           <button type="button" onClick={reservations.retry}>{t('retry')}</button>
         </div>
       )}
-      {reservations.data && list.length === 0 && (
-        <div className="feedback">
-          <p>{t('bookingsEmpty')}</p>
-          <button type="button" onClick={() => onCalendar()}>{t('goToCalendar')}</button>
-        </div>
-      )}
-      {list.length > 0 && <>
-        <p className="muted">{t('localTime', { zone: DateTime.local().zoneName ?? '' })}</p>
+      {reservations.data && <>
         <div className="reservation-controls">
-          <label>{t('groupReservations')}<select value={grouping} onChange={(event) => setGrouping(event.target.value)}>
+          {list.length > 0 && <label>{t('groupReservations')}<select value={grouping} onChange={(event) => setGrouping(event.target.value)}>
             {groupingOptions.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-          </select></label>
+          </select></label>}
           <details className="reservation-filters">
             <summary>{t('reservationFilters')}{hasFilters && ` · ${Number(status !== 'all') + Number(!!charger) + Number(!!energy)}`}</summary>
             <div className="reservation-filter-fields">
               <label>{t('reservationStatus')}<select value={status} onChange={(event) => setStatus(event.target.value)}>
                 {statusOptions.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
               </select></label>
-              <label>{t('bookingBay')}<select value={charger} onChange={(event) => setCharger(event.target.value)}>
+              <label>{t('bookingBay')}<select value={charger} disabled={!station.data} onChange={(event) => setCharger(event.target.value)}>
                 <option value="">{t('allChargers')}</option>
-                {chargers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                {chargers.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </select></label>
               <label>{t('groupEnergy')}<select value={energy} onChange={(event) => setEnergy(event.target.value)}>
                 <option value="">{t('allEnergyShares')}</option>
                 {energyOptions.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
               </select></label>
             </div>
+            {station.loading && <p role="status">{t('chargersLoading')}</p>}
+            {station.error && <div className="feedback">
+              <p className="error-text" role="alert">{errorText(station.error, 'chargersLoadError')}</p>
+              <button type="button" onClick={station.retry}>{t('retry')}</button>
+            </div>}
           </details>
           <div className="reservation-results">
-            <p className="muted" role="status">{t('reservationResults', { count: filtered.length })}</p>
-            {hasFilters && <button type="button" onClick={clearFilters}>{t('clearReservationFilters')}</button>}
+            <p className={hasFilters ? 'muted' : 'sr-only'} role="status">{t('reservationResults', { count: filtered.length })}</p>
+            <div className="action-group">
+              {hasFilters && <button type="button" onClick={clearFilters}>{t('clearReservationFilters')}</button>}
+              {!!upcoming.length && <button type="button" onClick={() => downloadCalendar(upcoming)}>{t('downloadIcs')}</button>}
+            </div>
           </div>
         </div>
-        {upcoming.length > 0 && <div><button type="button" onClick={() => downloadCalendar(upcoming)}>{t('downloadIcs')}</button></div>}
-        {!filtered.length && <p className="feedback">{t('noFilteredReservations')}</p>}
+        {!filtered.length && (hasFilters ? <p className="feedback">
+          {t(noReservationsForCharger ? 'noReservationsForCharger' : 'noFilteredReservations')}
+        </p> : <div className="feedback">
+          <p>{t('bookingsEmpty')}</p>
+          <button type="button" onClick={() => onCalendar()}>{t('goToCalendar')}</button>
+        </div>)}
       </>}
       {[false, true].map((ended) => {
         const group = filtered.filter((reservation) => (Date.parse(reservation.endsAt) <= now) === ended)
@@ -186,28 +208,29 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
                   const end = DateTime.fromISO(endsAt).setLocale(locale)
                   return (
                     <li key={id} className="reservation-item">
-                      <div>
+                      <div className="reservation-item-summary">
                         <strong>{t('charger', { name: chargerName })}</strong>
-                        <p><time dateTime={startsAt}>{start.toFormat('ccc, d MMM yyyy, HH:mm')}</time>
+                        <small className="reservation-place">{t('calendarLocation')}</small>
+                        <p><time dateTime={startsAt}>{start.toFormat(grouping === 'date' ? 'HH:mm' : 'd MMM yyyy, HH:mm')}</time>
                           {' – '}<time dateTime={endsAt}>{end.toFormat(start.hasSame(end, 'day') ? 'HH:mm' : 'ccc, d MMM yyyy, HH:mm')}</time></p>
-                        <p className="muted">{cleanPercentage == null ? t('noForecast')
+                        <p className="muted reservation-forecast">{cleanPercentage == null ? t('noForecast')
                           : t('bookingCleanShare', { percentage: percent.format(cleanPercentage / 100) })}</p>
                       </div>
                       <div className="action-group reservation-actions">
                         <button type="button" onClick={() => onCalendar(reservation)}>{t('showInCalendar')}</button>
                         {!ended && <button type="button" onClick={() => downloadCalendar([reservation])}>{t('downloadSingleIcs')}</button>}
-                        {!ended && (confirmId === id ? (
-                          <div className="action-group">
-                            <span>{t('cancelConfirm')}</span>
-                            <button type="button" disabled={submitting} onClick={() => cancel(id)}>{t('cancelYes')}</button>
-                            <button type="button" disabled={submitting} onClick={() => setConfirmId(undefined)}>{t('keepBooking')}</button>
-                          </div>
-                        ) : (
-                          <button type="button" disabled={submitting} onClick={() => {
+                        {!ended && <>
+                          <button type="button" disabled={submitting} hidden={confirmId === id} onClick={(event) => {
+                            cancelOpener.current = event.currentTarget
                             setError(undefined)
                             setConfirmId(id)
                           }}>{t('cancelBooking')}</button>
-                        ))}
+                          {confirmId === id && <div className="action-group" role="group" aria-labelledby={`cancel-${id}`}>
+                            <span id={`cancel-${id}`}>{t('cancelConfirm')}</span>
+                            <button ref={keepButton} type="button" disabled={submitting} onClick={keepReservation}>{t('keepBooking')}</button>
+                            <button type="button" disabled={submitting} onClick={() => cancel(id)}>{t('cancelYes')}</button>
+                          </div>}
+                        </>}
                       </div>
                     </li>
                   )

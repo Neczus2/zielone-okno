@@ -10,6 +10,7 @@ Settings.defaultZone = 'Europe/Warsaw'
 Object.defineProperty(navigator, 'language', { configurable: true, value: 'pl-PL' })
 
 Object.assign(HTMLDialogElement.prototype, {
+  show(this: HTMLDialogElement) { this.setAttribute('open', '') },
   showModal(this: HTMLDialogElement) { this.setAttribute('open', '') },
   close(this: HTMLDialogElement) { this.removeAttribute('open') },
 })
