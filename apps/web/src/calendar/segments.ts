@@ -26,3 +26,10 @@ export function getSegment(startIso: string, endIso: string, day: DateTime) {
   const endRow = (Math.min(end.toMillis(), nextDay.toMillis()) - dayStart.toMillis()) / halfHour
   return { startRow, rowCount: endRow - startRow }
 }
+
+export function clipSegment(segment: ReturnType<typeof getSegment>, firstRow: number, rowCount: number) {
+  if (!segment) return null
+  const start = Math.max(segment.startRow, firstRow)
+  const end = Math.min(segment.startRow + segment.rowCount, firstRow + rowCount)
+  return end > start ? { startRow: start - firstRow, rowCount: end - start } : null
+}

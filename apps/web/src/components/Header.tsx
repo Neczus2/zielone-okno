@@ -34,8 +34,8 @@ export function Header({ active, onChange, username, onLogout }: {
           <strong>Zielone Okno</strong>
         </div>
         <nav aria-label={t('appViews')}>
-          {(['calendar', 'energy', 'reservations', 'analytics'] as const).map((tab) => (
-            <button key={tab} type="button" aria-current={active === tab ? 'page' : undefined}
+          {(['calendar', 'energy', 'reservations'] as const).map((tab) => (
+            <button key={tab} type="button" aria-current={active === tab || (tab === 'reservations' && active === 'analytics') ? 'page' : undefined}
               onClick={() => onChange(tab)}>{t(tabs[tab])}</button>
           ))}
         </nav>
@@ -54,26 +54,26 @@ export function Header({ active, onChange, username, onLogout }: {
             </svg>
           </button>
           <details ref={account} className="account-menu" onKeyDown={(event) => {
-          if (event.key === 'Escape' && account.current?.open) {
-            account.current.open = false
-            account.current.querySelector('summary')?.focus()
-          }
-        }}>
-          <summary aria-label={t('account')}>
-            {username ? <span aria-hidden="true">{username[0]?.toLocaleUpperCase()}</span>
-              : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                <circle cx="12" cy="8" r="3" /><path d="M5 20v-1a7 5 0 0 1 14 0v1" />
-              </svg>}
-          </summary>
-          <div className="account-panel">
-            <strong>{username ?? t('account')}</strong>
-            <button className="login-button" type="button" aria-pressed={username ? undefined : active === 'login'}
-              onClick={() => {
-                if (account.current) account.current.open = false
-                if (username) onLogout()
-                else onChange('login')
-              }}>{t(username ? 'signOut' : 'signIn')}</button>
-          </div>
+            if (event.key === 'Escape' && account.current?.open) {
+              account.current.open = false
+              account.current.querySelector('summary')?.focus()
+            }
+          }}>
+            <summary aria-label={t('account')}>
+              {username ? <span aria-hidden="true">{username[0]?.toLocaleUpperCase()}</span>
+                : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                  <circle cx="12" cy="8" r="3" /><path d="M5 20v-1a7 5 0 0 1 14 0v1" />
+                </svg>}
+            </summary>
+            <div className="account-panel">
+              <strong>{username ?? t('account')}</strong>
+              <button className="login-button" type="button" aria-pressed={username ? undefined : active === 'login'}
+                onClick={() => {
+                  if (account.current) account.current.open = false
+                  if (username) onLogout()
+                  else onChange('login')
+                }}>{t(username ? 'signOut' : 'signIn')}</button>
+            </div>
           </details>
         </div>
       </div>

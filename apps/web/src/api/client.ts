@@ -1,6 +1,9 @@
 import type { Analytics, AnalyticsPeriod, Charger, ChargingPlan, ChargingWindow, Credentials, EnergyDay, ForecastSlot, Range, Reservation, SavedReservation, Session } from './types'
 
-const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+const reviewHost = 'zielone-okno-web-git-feat-analityka-rekomendacji-neczus.vercel.app'
+const apiUrl = window.location.hostname === reviewHost
+  ? window.location.origin
+  : import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
 export class ApiError extends Error {
   readonly status: number
@@ -18,7 +21,7 @@ type RequestOptions = {
   params?: Record<string, string>
   method?: 'POST' | 'DELETE'
   token?: string
-  body?: Credentials | { chargerId: string; startsAt: string; hours: number }
+  body?: Credentials | { chargerId: string; startsAt: string; hours: number; comparisonStartsAt?: string }
 }
 
 async function request<T>(path: string, { signal, params, method, token, body }: RequestOptions): Promise<T> {
@@ -125,7 +128,7 @@ export function getAnalytics(token: string, period: AnalyticsPeriod, signal: Abo
   return request<Analytics>('/api/analytics', { token, params: { period }, signal })
 }
 
-export function createReservation(token: string, body: { chargerId: string; startsAt: string; hours: number }) {
+export function createReservation(token: string, body: { chargerId: string; startsAt: string; hours: number; comparisonStartsAt?: string }) {
   return request<{ reservation: Omit<SavedReservation, 'chargerName'> }>('/api/reservations', {
     method: 'POST', token, body,
   })

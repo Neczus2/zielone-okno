@@ -2,24 +2,30 @@ import { useLanguage } from '../i18n/language'
 import { useState } from 'react'
 import { DateTime } from 'luxon'
 import type { ForecastSlot } from '../api/types'
-import { formatSlotTime, getSegment } from '../calendar/segments'
+import { clipSegment, formatSlotTime, getSegment } from '../calendar/segments'
 
-export const purityBands = ['<40%', '40–49%', '50–59%', '60–69%', '70%+']
+export const purityBands = ['energyLow', 'energyMedium', 'energyHigh'] as const
 
-export function PurityStrip({ day, slots, totalRows }: { day: DateTime; slots: ForecastSlot[]; totalRows: number }) {
+export function purityBandIndex(cleanPercentage: number) {
+  return cleanPercentage >= 75 ? 2 : cleanPercentage >= 60 ? 1 : 0
+}
+
+export function PurityStrip({ day, slots, firstRow, totalRows }: {
+  day: DateTime; slots: ForecastSlot[]; firstRow: number; totalRows: number
+}) {
   const { t, locale } = useLanguage()
   const [detail, setDetail] = useState('')
   const [active, setActive] = useState(0)
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
   const segments = slots.flatMap((slot) => {
-    const segment = getSegment(slot.start, slot.end, day)
+    const segment = clipSegment(getSegment(slot.start, slot.end, day), firstRow, totalRows)
     return segment ? [{ ...slot, ...segment }] : []
   })
 
   return (
     <div className="purity-strip" role="group" aria-label={t('purityForecast')}>
       {segments.map(({ start, startRow, rowCount, cleanPercentage }, index) => {
-        const band = Math.max(0, Math.min(4, Math.floor(cleanPercentage / 10) - 3))
+        const band = purityBandIndex(cleanPercentage)
         const time = DateTime.fromISO(start, { zone: day.zone })
         const label = `${formatSlotTime(time)} · ${percent.format(cleanPercentage / 100)}`
         return <button type="button" className={`purity-${band}`} key={start} aria-label={label}

@@ -81,7 +81,8 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
   ), [hours, startsAt, compareFrom, compareTo])
   const comparing = !!currentComparison && comparisonKey === currentComparison
   const comparison = useRequest(comparing ? loadComparison : null)
-  const alternative = comparison.data?.plan
+  const plan = comparison.data?.plan
+  const alternative = plan && startsAt && Date.parse(plan.start) !== Date.parse(startsAt) ? plan : null
   const stationSuggestion = conflict && !status && start && hours
     ? starts.filter((time) => time.toMillis() >= Math.max(now, start.toMillis()))
       .map((time) => ({ time, station: chargers.find((charger) =>
@@ -119,7 +120,7 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
     setSubmitting(true)
     setError(undefined)
     try {
-      await createReservation(token, { chargerId: bay.id, startsAt, hours })
+      await createReservation(token, { chargerId: bay.id, startsAt, hours, comparisonStartsAt: selected.comparisonStartsAt })
       onSuccess(selected, endsAt)
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) {
@@ -221,6 +222,9 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
                     new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(alternative.cleanPercentage / 100)
                   }</dd></div>
               </dl>
+              {cleanShare !== undefined && <p className="muted">{new Intl.NumberFormat(locale, {
+                maximumFractionDigits: 1, signDisplay: 'exceptZero',
+              }).format(alternative.cleanPercentage - cleanShare)} {t('percentagePoints')}</p>}
               <button type="button" onClick={() => {
                 onChange({ chargerId: alternative.chargerId, chargerName: alternative.chargerName,
                   startsAt: alternative.start, hours, comparisonStartsAt: startsAt })
