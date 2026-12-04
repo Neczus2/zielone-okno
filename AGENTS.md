@@ -96,13 +96,15 @@ Tylko inspiracja wizualna. Aplikacja niczego z niego nie importuje, kodu z makie
 - Styl jasny i spokojny: grafitowy tekst, głęboka zieleń, limonkowy akcent.
 - Zakładki: Kalendarz (główna), Miks energetyczny, Moje rezerwacje, Analityka i logowanie.
 - Kalendarz domyślnie pokazuje jeden dzień na wszystkich stanowiskach. Tryb tygodniowy ma osobny wybór stanowiska i informację o dostępności w najczystszym oknie.
-- Pasek prognozy jest osobny od bloków rezerwacji i pokazuje udział czystej energii w półgodzinnych przedziałach.
+- Pasek prognozy jest osobny od bloków rezerwacji i pokazuje udział czystej energii w półgodzinnych przedziałach. Obok legendy widać ładowanie, błąd z ponowieniem lub brak danych w wybranym dniu. Błąd prognozy nie blokuje ręcznej rezerwacji.
 - Pola: wolne, "Zajęte", "Twoja rezerwacja". Najlepsze okno to zielona ramka.
 - Kalendarz obejmuje całą dobę, przewija się do okna, obsługuje start o :30 i okno przez północ. Strzałki przełączają tygodnie.
 - Kalendarz zaczyna od dziś i pokazuje siedem kolejnych dni. Strzałki przesuwają widok o siedem dni, a „Dziś” przywraca pierwszy widok.
 - Poza dziś, jutrem i pojutrzem: "brak prognozy", rezerwacja nadal możliwa.
 - Dni miksu liczymy wg Londynu, godziny w kalendarzu pokazujemy w czasie użytkownika (z podpisem).
-- Kliknięcie terminu ustawia początek rezerwacji (z wyborem :00 lub :30), długość to wybrany czas ładowania. Otwiera się potwierdzenie. Gość najpierw się loguje.
+- Szybka rezerwacja najczystszego okna wymaga potwierdzonej dostępności. Widok dnia wybiera pierwsze wolne stanowisko, a tygodniowy sprawdza wybrane. Z karty można przejść do okna w kalendarzu.
+- Kliknięcie siatki lub ręczny formularz dostępny z klawiatury otwiera potwierdzenie. Formularz pomija przeszłe i nieistniejące godziny oraz terminy kolidujące z rezerwacjami.
+- Po konflikcie można wrócić do ręcznego wyboru na tym samym dniu i stanowisku. Gość przechodzi do logowania z fokusem na nazwie użytkownika. Po zamknięciu potwierdzenia fokus wraca do przycisku, który je otworzył, lub do formularza.
 - Czytelne komunikaty błędów, np. o zajętym terminie.
 - Na telefonie widok tygodniowy pokazuje jeden wybrany dzień, a dzienny wszystkie cztery stanowiska.
 - Widok miksu: 3 dni, wskazany najczystszy.
