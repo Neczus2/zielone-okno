@@ -73,6 +73,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   function book(next: Booking, opener?: HTMLElement) {
     bookingOpener.current = opener
     setSuccess(undefined)
+    showBookingDay(next.startsAt)
     onBook(next)
   }
 
@@ -152,7 +153,8 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
       </div>
       {token && booking && (
         <BookingDialog booking={booking} token={token} onClose={closeBooking}
-          reservations={reservations?.[booking.chargerId]} onConflict={refreshAvailability}
+          reservations={reservations?.[booking.chargerId]} availabilityLoading={availability.loading || availability.refreshing}
+          onConflict={refreshAvailability}
           onChooseAnother={(startsAt) => {
             onCloseBooking()
             showBookingDay(startsAt)

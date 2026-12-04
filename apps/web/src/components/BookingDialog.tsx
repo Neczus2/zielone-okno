@@ -13,10 +13,11 @@ type Props = {
   onConflict: () => void
   onChooseAnother?: (startsAt: string) => void
   reservations?: Reservation[]
+  availabilityLoading?: boolean
   onExpired: (token: string) => void
 }
 
-export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, onChooseAnother, reservations, onExpired }: Props) {
+export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, onChooseAnother, reservations, availabilityLoading, onExpired }: Props) {
   const { t, locale, errorText } = useLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const initialStart = DateTime.fromISO(booking.startsAt).setLocale(locale)
@@ -38,7 +39,7 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    if (submitting || availabilityLoading) return
     const startsAt = start.toUTC().toISO({ suppressMilliseconds: true })
     const endsAt = end.toUTC().toISO({ suppressMilliseconds: true })
     if (!startsAt || !endsAt || start.toMillis() < Date.now()) {
@@ -92,12 +93,13 @@ export function BookingDialog({ booking, token, onClose, onSuccess, onConflict, 
         </label>
         <p>{t('bookingEnd', { time: endLabel })} · {booking.hours} h</p>
         <p className="muted">{t('localTime', { zone: start.zoneName ?? '' })}</p>
+        {availabilityLoading && <p role="status">{t('availabilityLoading')}</p>}
         {error && <p className="error-text" role="alert">{typeof error === 'string' ? t(error) : errorText(error, 'bookingFailure')}</p>}
         <div className="action-group">
           <button type="button" onClick={onClose} disabled={submitting}>{t('cancel')}</button>
           {error === 'bookingConflict' && onChooseAnother && <button type="button"
             onClick={() => onChooseAnother(start.toJSDate().toISOString())}>{t('chooseAnotherSlot')}</button>}
-          <button className="primary-button" disabled={submitting || blocked(start)}>
+          <button className="primary-button" disabled={submitting || availabilityLoading || blocked(start)}>
             {submitting ? t('bookPending') : t('book')}
           </button>
         </div>
