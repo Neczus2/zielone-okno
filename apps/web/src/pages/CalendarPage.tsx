@@ -153,7 +153,7 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
           </div>
           {planning ? <ChargingPlanCard today={now.startOf('day')} hours={planHours} onHoursChange={setPlanHours}
             revision={planRevision} onBook={book} onPlan={showPlan} />
-            : <BestWindowCard {...bestWindow} hours={windowHours} onHoursChange={setWindowHours}
+            : <BestWindowCard {...bestWindow} forecast={forecast.data?.slots} hours={windowHours} onHoursChange={setWindowHours}
               chargerName={quickBookingCharger?.name} bookingAvailability={bookingAvailability}
               retryAvailability={windowChargers.retry}
               onPlan={() => setPlanning(true)}

@@ -48,5 +48,8 @@ export type Analytics = {
   cleanPercentage: number | null
   cleanCount: number
   measuredCount: number
-  charges: { startsAt: string; hours: number; cleanPercentage: number | null }[]
+  charges: {
+    startsAt: string; hours: number; cleanPercentage: number | null
+    inRecommendedWindow?: boolean | null; comparisonCleanPercentage?: number | null
+  }[]
 }

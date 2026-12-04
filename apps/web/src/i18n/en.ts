@@ -1,6 +1,22 @@
 import type { pl } from './pl'
 
 export const en = {
+  reservationList: "Bookings",
+  completedReservations: "Completed bookings",
+  bookedHours: "Booked time",
+  savedForecastCoverage: "Saved forecast for {measured} of {total} bookings.",
+  recommendationSummary: "Recommended window usage",
+  inRecommendedWindow: "In the recommended window",
+  outsideRecommendedWindow: "Outside the recommended window",
+  unknownRecommendation: "No saved recommendation",
+  recommendationBasis: "Based on the recommendation saved when booking.",
+  chargingHistory: "Charging history",
+  comparisonSelected: "Alternative selected",
+  comparisonBaseline: "Forecast for the original time",
+  percentagePoints: "pp",
+  downloadAnalyticsCsv: "Download CSV",
+  analyticsCsvFilename: "zielone-okno-analytics-{period}.csv",
+  noAnalyticsReservations: "No completed bookings in this period.",
   groupReservations: "Group by",
   groupDate: "Date",
   groupHour: "Start hour",

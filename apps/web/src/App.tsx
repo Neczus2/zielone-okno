@@ -65,16 +65,19 @@ export default function App() {
       )}
       {active === 'login' && <LoginPage focusUsername={!!booking} message={loginMessage && t(loginMessage)} onSuccess={signedIn} />}
       {active === 'energy' && <EnergyPage />}
-      {active === 'analytics' && (
-        <AnalyticsPage token={session?.token} onExpired={expireSession} onLogin={() => changeTab('login')} />
-      )}
-      {active === 'reservations' && (
-        <ReservationsPage token={session?.token} onExpired={expireSession}
+      {(active === 'reservations' || active === 'analytics') && <main className="shell content-page">
+        <h1>{t('myReservations')}</h1>
+        <div className="segmented reservation-views" role="group" aria-label={t('myReservations')}>
+          <button type="button" aria-pressed={active === 'reservations'} onClick={() => changeTab('reservations')}>{t('reservationList')}</button>
+          <button type="button" aria-pressed={active === 'analytics'} onClick={() => changeTab('analytics')}>{t('analytics')}</button>
+        </div>
+        {active === 'analytics' ? <AnalyticsPage token={session?.token} onExpired={expireSession}
+          onLogin={() => changeTab('login')} /> : <ReservationsPage token={session?.token} onExpired={expireSession}
           onLogin={() => changeTab('login')} onCalendar={(reservation) => {
             changeTab('calendar')
             setHighlightedReservation(reservation)
-          }} />
-      )}
+          }} />}
+      </main>}
     </>
   )
 }

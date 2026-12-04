@@ -6,6 +6,10 @@ import { formatSlotTime, getSegment } from '../calendar/segments'
 
 export const purityBands = ['<40%', '40–49%', '50–59%', '60–69%', '70%+']
 
+export function purityBandIndex(cleanPercentage: number) {
+  return Math.max(0, Math.min(4, Math.floor(cleanPercentage / 10) - 3))
+}
+
 export function PurityStrip({ day, slots, totalRows }: { day: DateTime; slots: ForecastSlot[]; totalRows: number }) {
   const { t, locale } = useLanguage()
   const [detail, setDetail] = useState('')
@@ -19,7 +23,7 @@ export function PurityStrip({ day, slots, totalRows }: { day: DateTime; slots: F
   return (
     <div className="purity-strip" role="group" aria-label={t('purityForecast')}>
       {segments.map(({ start, startRow, rowCount, cleanPercentage }, index) => {
-        const band = Math.max(0, Math.min(4, Math.floor(cleanPercentage / 10) - 3))
+        const band = purityBandIndex(cleanPercentage)
         const time = DateTime.fromISO(start, { zone: day.zone })
         const label = `${formatSlotTime(time)} · ${percent.format(cleanPercentage / 100)}`
         return <button type="button" className={`purity-${band}`} key={start} aria-label={label}

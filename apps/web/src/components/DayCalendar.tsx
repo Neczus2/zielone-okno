@@ -49,8 +49,8 @@ export function DayCalendar(props: Props) {
   const selectedRow = selectedSegment?.startRow
   const dayKey = day.toISODate()
   const previousScroll = useRef<{ day: string | null; selected: boolean }>(undefined)
-  const [expandedDay, setExpandedDay] = useState<string | null>(null)
-  const fullDay = expandedDay === dayKey
+  const [expandedDay, setExpandedDay] = useState<{ day: string | null; scrollRequest?: number }>()
+  const fullDay = expandedDay?.day === dayKey && expandedDay.scrollRequest === props.scrollRequest
   const currentRow = rows.findIndex((time) => time.toMillis() >= now.toMillis())
 
   useEffect(() => {
@@ -78,40 +78,43 @@ export function DayCalendar(props: Props) {
           <button type="button" aria-label={t('previousDay')} disabled={dayOffset === 0}
             onClick={() => onDayChange(dayOffset - 1)}>‹</button>
         </div>
-      <div className="day-picker" role="group" aria-label={t('calendarDay')}>
-        {Array.from({ length: 7 }, (_, index) => {
-          const date = firstDay.plus({ days: index })
-          const hasWindow = cleanestDay && date.hasSame(cleanestDay, 'day')
-          return (
-            <button type="button" key={date.toISODate()} aria-pressed={dayOffset === firstOffset + index}
-              aria-current={date.hasSame(now, 'day') ? 'date' : undefined}
-              aria-label={date.toFormat('cccc, d MMMM yyyy')} aria-description={hasWindow ? t('cleanestWindow') : undefined}
-              onClick={() => onDayChange(firstOffset + index)}>
-              <span>{date.toFormat('ccc')}</span><strong>{date.day}</strong>
-              {hasWindow && <span className="day-window-mark" aria-hidden="true" />}
-            </button>
-          )
-        })}
-      </div>
+        <div className="day-picker" role="group" aria-label={t('calendarDay')}>
+          {Array.from({ length: 7 }, (_, index) => {
+            const date = firstDay.plus({ days: index })
+            const hasWindow = cleanestDay && date.hasSame(cleanestDay, 'day')
+            return (
+              <button type="button" key={date.toISODate()} aria-pressed={dayOffset === firstOffset + index}
+                aria-current={date.hasSame(now, 'day') ? 'date' : undefined}
+                aria-label={date.toFormat('cccc, d MMMM yyyy')} aria-description={hasWindow ? t('cleanestWindow') : undefined}
+                onClick={() => onDayChange(firstOffset + index)}>
+                <span>{date.toFormat('ccc')}</span><strong>{date.day}</strong>
+                {hasWindow && <span className="day-window-mark" aria-hidden="true" />}
+              </button>
+            )
+          })}
+        </div>
         <div className="day-arrow">
           <button type="button" aria-label={t('nextDay')} onClick={() => onDayChange(dayOffset + 1)}>›</button>
         </div>
       </div>
       <div className="calendar-summary">
-        <div><p><strong>{day.toFormat('cccc, d MMMM yyyy')}</strong></p>
-        <p className="muted">{t('localTime', { zone: now.zoneName ?? '' })}</p></div>
-        <button type="button" aria-expanded={fullDay} onClick={() => setExpandedDay(fullDay ? null : dayKey)}>
+        <div>
+          <p><strong>{day.toFormat('cccc, d MMMM yyyy')}</strong></p>
+          <p className="muted">{t('localTime', { zone: now.zoneName ?? '' })}</p>
+        </div>
+        <button type="button" aria-expanded={fullDay}
+          onClick={() => setExpandedDay(fullDay ? undefined : { day: dayKey, scrollRequest: props.scrollRequest })}>
           {t(fullDay ? 'compactCalendar' : 'fullCalendar')}
         </button>
       </div>
       {busySegment && <p className="calendar-window-note">{t('cleanestAllBusy')}</p>}
       <details className="purity-legend">
         <summary>{t('purityForecast')}</summary>
-      <ul className="legend" aria-label={t('purity')}>
-        <li><strong>{t('purity')}</strong></li>
-        {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
-        <li><span className="purity-missing" />{t('noForecast')}</li>
-      </ul>
+        <ul className="legend" aria-label={t('purity')}>
+          <li><strong>{t('purity')}</strong></li>
+          {purityBands.map((band, index) => <li key={band}><span className={`purity-${index}`} />{band}</li>)}
+          <li><span className="purity-missing" />{t('noForecast')}</li>
+        </ul>
       </details>
       <div className="forecast-status">{props.forecastLoading ? <p role="status">{t('forecastLoading')}</p> : props.forecastError ? (
         <div className="feedback" role="status">

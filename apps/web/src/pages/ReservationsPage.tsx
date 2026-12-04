@@ -118,8 +118,7 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
   }
 
   return (
-    <main className="shell content-page">
-      <h1>{t('myReservations')}</h1>
+    <section className="reservation-content">
       {!token && (
         <div className="feedback">
           <p>{t('signInToSeeBookings')}</p>
@@ -179,45 +178,45 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
           <section className="reservation-group" key={String(ended)}>
             <h2>{ended ? t('completed') : t('upcoming')}</h2>
             {groupsFor(group).map(([key, { label, reservations: entries }]) => <div className="reservation-subgroup" key={key}>
-            <h3>{label}</h3>
-            <ul className="reservation-list">
-              {entries.map((reservation) => {
-                const { id, chargerName, startsAt, endsAt, cleanPercentage } = reservation
-                const start = DateTime.fromISO(startsAt).setLocale(locale)
-                const end = DateTime.fromISO(endsAt).setLocale(locale)
-                return (
-                  <li key={id} className="reservation-item">
-                    <div>
-                      <strong>{t('charger', { name: chargerName })}</strong>
-                      <p><time dateTime={startsAt}>{start.toFormat('ccc, d MMM yyyy, HH:mm')}</time>
-                        {' – '}<time dateTime={endsAt}>{end.toFormat(start.hasSame(end, 'day') ? 'HH:mm' : 'ccc, d MMM yyyy, HH:mm')}</time></p>
-                      <p className="muted">{cleanPercentage == null ? t('noForecast')
-                        : t('bookingCleanShare', { percentage: percent.format(cleanPercentage / 100) })}</p>
-                    </div>
-                    <div className="action-group reservation-actions">
-                    <button type="button" onClick={() => onCalendar(reservation)}>{t('showInCalendar')}</button>
-                    {!ended && <button type="button" onClick={() => downloadCalendar([reservation])}>{t('downloadSingleIcs')}</button>}
-                    {!ended && (confirmId === id ? (
-                      <div className="action-group">
-                        <span>{t('cancelConfirm')}</span>
-                        <button type="button" disabled={submitting} onClick={() => cancel(id)}>{t('cancelYes')}</button>
-                        <button type="button" disabled={submitting} onClick={() => setConfirmId(undefined)}>{t('keepBooking')}</button>
+              <h3>{label}</h3>
+              <ul className="reservation-list">
+                {entries.map((reservation) => {
+                  const { id, chargerName, startsAt, endsAt, cleanPercentage } = reservation
+                  const start = DateTime.fromISO(startsAt).setLocale(locale)
+                  const end = DateTime.fromISO(endsAt).setLocale(locale)
+                  return (
+                    <li key={id} className="reservation-item">
+                      <div>
+                        <strong>{t('charger', { name: chargerName })}</strong>
+                        <p><time dateTime={startsAt}>{start.toFormat('ccc, d MMM yyyy, HH:mm')}</time>
+                          {' – '}<time dateTime={endsAt}>{end.toFormat(start.hasSame(end, 'day') ? 'HH:mm' : 'ccc, d MMM yyyy, HH:mm')}</time></p>
+                        <p className="muted">{cleanPercentage == null ? t('noForecast')
+                          : t('bookingCleanShare', { percentage: percent.format(cleanPercentage / 100) })}</p>
                       </div>
-                    ) : (
-                      <button type="button" disabled={submitting} onClick={() => {
-                        setError(undefined)
-                        setConfirmId(id)
-                      }}>{t('cancelBooking')}</button>
-                    ))}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+                      <div className="action-group reservation-actions">
+                        <button type="button" onClick={() => onCalendar(reservation)}>{t('showInCalendar')}</button>
+                        {!ended && <button type="button" onClick={() => downloadCalendar([reservation])}>{t('downloadSingleIcs')}</button>}
+                        {!ended && (confirmId === id ? (
+                          <div className="action-group">
+                            <span>{t('cancelConfirm')}</span>
+                            <button type="button" disabled={submitting} onClick={() => cancel(id)}>{t('cancelYes')}</button>
+                            <button type="button" disabled={submitting} onClick={() => setConfirmId(undefined)}>{t('keepBooking')}</button>
+                          </div>
+                        ) : (
+                          <button type="button" disabled={submitting} onClick={() => {
+                            setError(undefined)
+                            setConfirmId(id)
+                          }}>{t('cancelBooking')}</button>
+                        ))}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>)}
           </section>
         )
       })}
-    </main>
+    </section>
   )
 }
