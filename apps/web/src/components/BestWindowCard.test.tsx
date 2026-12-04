@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { BestWindowCard } from './BestWindowCard'
 
-const defaults = { loading: false, retry: () => {}, onBook: () => {}, chargerName: 'A' }
+const defaults = { loading: false, retry: () => {}, onBook: () => {}, chargerName: 'A', hours: 2, onHoursChange: () => {} }
 const data = {
   hours: 2, start: '2026-12-02T10:00:00Z', end: '2026-12-02T12:00:00Z',
   cleanPercentage: 81.4, availableSlots: 88, expectedSlots: 96,
