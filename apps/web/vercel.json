@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "^zielone-okno-web-git-feat-analityka-rekomendacji-neczus\\.vercel\\.app$"
+        }
+      ],
+      "destination": "https://zielone-okno-api-git-feat-analityka-rekomendacji-neczus.vercel.app/api/:path*"
+    }
+  ]
+}

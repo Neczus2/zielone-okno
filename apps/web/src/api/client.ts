@@ -1,6 +1,9 @@
 import type { Analytics, AnalyticsPeriod, Charger, ChargingPlan, ChargingWindow, Credentials, EnergyDay, ForecastSlot, Range, Reservation, SavedReservation, Session } from './types'
 
-const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+const reviewHost = 'zielone-okno-web-git-feat-analityka-rekomendacji-neczus.vercel.app'
+const apiUrl = window.location.hostname === reviewHost
+  ? window.location.origin
+  : import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
 export class ApiError extends Error {
   readonly status: number
