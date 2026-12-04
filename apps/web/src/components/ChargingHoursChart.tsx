@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { DateTime } from 'luxon'
 import type { Analytics, AnalyticsPeriod } from '../api/types'
 import { useLanguage } from '../i18n/language'
@@ -29,6 +30,12 @@ function groupCharges(charges: Analytics['charges'], period: AnalyticsPeriod, no
 
 export function ChargingHoursChart({ period, charges }: { period: AnalyticsPeriod; charges: Analytics['charges'] }) {
   const { t, locale } = useLanguage()
+  const scroller = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (element) element.scrollLeft = element.scrollWidth - element.clientWidth
+  }, [period, charges])
+
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
   const bars = groupCharges(charges, period, DateTime.local())
@@ -44,7 +51,7 @@ export function ChargingHoursChart({ period, charges }: { period: AnalyticsPerio
         <div className="charge-axis" aria-hidden="true">
           {[4, 3, 2, 1, 0].map((tick) => <span key={tick} style={{ bottom: `${tick * 25}%` }}>{number.format(tick * step)} h</span>)}
         </div>
-        <div className="charge-chart-scroll" role="region" tabIndex={0} aria-labelledby="charging-hours-title">
+        <div className="charge-chart-scroll" ref={scroller} role="region" tabIndex={0} aria-labelledby="charging-hours-title">
           <div className="charge-bars" aria-hidden="true">
             {bars.map(({ date, clean, other, missing }) => {
               const formatted = date.setLocale(locale)
@@ -77,7 +84,7 @@ export function ChargingHoursChart({ period, charges }: { period: AnalyticsPerio
           <th scope="col">{t('chargeCleanShare')}</th>
         </tr></thead>
         <tbody>
-          {charges.map(({ startsAt, hours, cleanPercentage }, index) => <tr key={`${startsAt}/${index}`}>
+          {charges.toReversed().map(({ startsAt, hours, cleanPercentage }, index) => <tr key={`${startsAt}/${index}`}>
             <td><time dateTime={startsAt}>{DateTime.fromISO(startsAt).setLocale(locale).toLocaleString(DateTime.DATETIME_SHORT)}</time></td>
             <td>{number.format(hours)} h</td>
             <td>{cleanPercentage === null ? t('noForecast') : percent.format(cleanPercentage / 100)}</td>

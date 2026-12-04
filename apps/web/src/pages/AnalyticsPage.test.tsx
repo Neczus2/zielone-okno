@@ -29,6 +29,23 @@ it('domyślnie pobiera 30 dni i wysyła nowy okres po zmianie listy', async () =
   await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0].searchParams.get('period')).toBe('7'))
 })
 
+it('przewija wykres w prawo po pobraniu danych i zmianie okresu', async () => {
+  const scrollWidth = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(960)
+  const clientWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(320)
+  try {
+    const { container } = renderAnalytics()
+    await screen.findByRole('heading', { name: 'Godziny ładowania' })
+    const chart = container.querySelector('.charge-chart-scroll')!
+    expect(chart.scrollLeft).toBe(640)
+    chart.scrollLeft = 0
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Okres' }), '7')
+    await waitFor(() => expect(container.querySelector('.charge-chart-scroll')).toHaveProperty('scrollLeft', 640))
+  } finally {
+    scrollWidth.mockRestore()
+    clientWidth.mockRestore()
+  }
+})
+
 it('pokazuje proporcję i umieszcza dwa ładowania z jednej lokalnej daty w tym samym słupku', async () => {
   const { container } = renderAnalytics()
   expect(await screen.findByText('1 z 2')).toBeInTheDocument()
@@ -40,7 +57,9 @@ it('pokazuje proporcję i umieszcza dwa ładowania z jednej lokalnej daty w tym 
 
   await userEvent.click(screen.getByText('Dane poszczególnych ładowań'))
   const table = within(screen.getByRole('table'))
-  expect(table.getAllByRole('row')).toHaveLength(4)
+  const rows = table.getAllByRole('row')
+  expect(rows).toHaveLength(4)
+  expect(rows[1].querySelector('time')).toHaveAttribute('datetime', data.charges[2].startsAt)
   expect(table.getByText('Brak prognozy')).toBeInTheDocument()
 })
 

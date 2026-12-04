@@ -13,6 +13,7 @@
   --selected: #edf5ef;
   --success: #e6f0e9;
   --own: #dce6fa;
+  --chart-other: #6f84c4;
   --on-own: #25395e;
   --purity-0: #dbeade;
   --purity-1: #b6d6bc;
@@ -55,6 +56,7 @@
   --selected: #252D29;
   --success: #26342D;
   --own: #33486f;
+  --chart-other: #6b83bd;
   --on-own: #ebf1ff;
   --purity-0: #263d30;
   --purity-1: #385e46;
@@ -385,7 +387,7 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 }
 .charge-date { display: block; padding-block: 4px; text-align: center; }
 .charge-clean { background: var(--green); }
-.charge-other { background: var(--own); }
+.charge-other { background: var(--chart-other); }
 .charge-missing {
   background: repeating-linear-gradient(135deg, var(--surface) 0 3px, var(--muted) 3px 4px);
 }
