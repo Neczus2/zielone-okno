@@ -130,7 +130,7 @@ export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, o
 
   return (
     <main className="shell calendar-page">
-      <h1>{t('planCharging')}</h1>
+      <div className="calendar-heading"><h1>{t('calendar')}</h1><p className="muted">{t('stationLocation')}</p></div>
       {success && successStart && successEnd && <p className="status-note" role="status" ref={successStatus} tabIndex={-1}>{t('bookingSuccess', {
         name: success.name, start: successStart.toFormat('ccc, d MMM, HH:mm'),
         end: successEnd.toFormat(successStart.hasSame(successEnd, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm'),

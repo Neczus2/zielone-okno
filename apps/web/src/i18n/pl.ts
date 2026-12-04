@@ -82,6 +82,8 @@ export const pl = {
   nextDay: "Następny dzień",
   calendarDay: "Dzień kalendarza",
   calendarHours: "Godziny w kalendarzu",
+  fullCalendar: "Pokaż całą dobę",
+  compactCalendar: "Pokaż wybrane godziny",
   hour: "Godz.",
   legend: "Legenda",
   free: "Wolne",
