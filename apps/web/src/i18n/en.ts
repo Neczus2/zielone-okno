@@ -1,6 +1,8 @@
 import type { pl } from './pl'
 
 export const en = {
+  otherSources: "Other sources",
+  rangePlanner: "Search within a time range",
   reservationList: "Bookings",
   completedReservations: "Completed bookings",
   bookedHours: "Booked time",

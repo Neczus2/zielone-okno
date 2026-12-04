@@ -1,4 +1,6 @@
 export const pl = {
+  otherSources: "Pozostałe źródła",
+  rangePlanner: "Szukaj w wybranym zakresie",
   reservationList: "Rezerwacje",
   completedReservations: "Zakończone rezerwacje",
   bookedHours: "Zarezerwowany czas",

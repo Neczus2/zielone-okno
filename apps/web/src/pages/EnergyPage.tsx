@@ -4,7 +4,6 @@ import { useRequest } from '../hooks/useRequest'
 import { useLanguage } from '../i18n/language'
 
 const labels = ['today', 'tomorrow', 'dayAfter'] as const
-const summaries = ['summaryToday', 'summaryTomorrow', 'summaryDayAfter'] as const
 
 export function EnergyPage() {
   const { t, errorText } = useLanguage()
@@ -30,7 +29,6 @@ export function EnergyPage() {
           <button type="button" onClick={retry}>{t('retry')}</button>
         </div>
       )}
-      {bestIndex >= 0 && <p>{t(summaries[bestIndex])}</p>}
       <div className="energy-grid">
         {days.map((day, index) => (
           <EnergyDayCard key={day.date} day={day} label={t(labels[index])} best={bestIndex === index} />

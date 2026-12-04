@@ -141,7 +141,6 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
         </div>
       )}
       {list.length > 0 && <>
-        <p className="muted">{t('localTime', { zone: DateTime.local().zoneName ?? '' })}</p>
         <div className="reservation-controls">
           <label>{t('groupReservations')}<select value={grouping} onChange={(event) => setGrouping(event.target.value)}>
             {groupingOptions.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
@@ -164,10 +163,12 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
           </details>
           <div className="reservation-results">
             <p className="muted" role="status">{t('reservationResults', { count: filtered.length })}</p>
-            {hasFilters && <button type="button" onClick={clearFilters}>{t('clearReservationFilters')}</button>}
+            <div className="action-group">
+              {hasFilters && <button type="button" onClick={clearFilters}>{t('clearReservationFilters')}</button>}
+              {!!upcoming.length && <button type="button" onClick={() => downloadCalendar(upcoming)}>{t('downloadIcs')}</button>}
+            </div>
           </div>
         </div>
-        {upcoming.length > 0 && <div><button type="button" onClick={() => downloadCalendar(upcoming)}>{t('downloadIcs')}</button></div>}
         {!filtered.length && <p className="feedback">{t('noFilteredReservations')}</p>}
       </>}
       {[false, true].map((ended) => {
@@ -186,11 +187,11 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
                   const end = DateTime.fromISO(endsAt).setLocale(locale)
                   return (
                     <li key={id} className="reservation-item">
-                      <div>
+                    <div className="reservation-item-summary">
                         <strong>{t('charger', { name: chargerName })}</strong>
-                        <p><time dateTime={startsAt}>{start.toFormat('ccc, d MMM yyyy, HH:mm')}</time>
+                        <p><time dateTime={startsAt}>{start.toFormat(grouping === 'date' ? 'HH:mm' : 'd MMM yyyy, HH:mm')}</time>
                           {' – '}<time dateTime={endsAt}>{end.toFormat(start.hasSame(end, 'day') ? 'HH:mm' : 'ccc, d MMM yyyy, HH:mm')}</time></p>
-                        <p className="muted">{cleanPercentage == null ? t('noForecast')
+                      <p className="muted reservation-forecast">{cleanPercentage == null ? t('noForecast')
                           : t('bookingCleanShare', { percentage: percent.format(cleanPercentage / 100) })}</p>
                       </div>
                       <div className="action-group reservation-actions">

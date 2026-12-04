@@ -36,6 +36,7 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
 
   const calendarSection = useRef<HTMLElement>(null)
   const calendarScroller = useRef<HTMLDivElement>(null)
+  const plannerSection = useRef<HTMLDivElement>(null)
   const successStatus = useRef<HTMLParagraphElement>(null)
   const bookingOpener = useRef<HTMLElement>(undefined)
   const now = DateTime.local().setLocale(locale)
@@ -133,7 +134,7 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
     setPlan(next)
     if (next && navigate) showBookingDay(next.start)
   }, [showBookingDay])
-  const window = planning ? plan ?? undefined : bestWindow.data
+  const window = planning && plan ? plan : bestWindow.data
 
   const successStart = success && DateTime.fromISO(success.start).setLocale(locale)
   const successEnd = success && DateTime.fromISO(success.end).setLocale(locale)
@@ -147,17 +148,15 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
       })}</p>}
       <div className="calendar-layout">
         <div className="calendar-planner">
-          <div className="segmented">
-            <button type="button" aria-pressed={!planning} onClick={() => setPlanning(false)}>{t('nextDays')}</button>
-            <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>{t('planSlot')}</button>
-          </div>
-          {planning ? <ChargingPlanCard today={now.startOf('day')} hours={planHours} onHoursChange={setPlanHours}
-            revision={planRevision} onBook={book} onPlan={showPlan} />
-            : <BestWindowCard {...bestWindow} forecast={forecast.data?.slots} hours={windowHours} onHoursChange={setWindowHours}
+          <BestWindowCard {...bestWindow} forecast={forecast.data?.slots} hours={windowHours} onHoursChange={setWindowHours}
               chargerName={quickBookingCharger?.name} bookingAvailability={bookingAvailability}
               retryAvailability={windowChargers.retry}
-              onPlan={() => setPlanning(true)}
+              onPlan={() => {
+                setPlanning(true)
+                requestAnimationFrame(() => plannerSection.current?.scrollIntoView?.({ block: 'start' }))
+              }}
               onShowCalendar={(startsAt) => {
+                setPlanning(false)
                 showBookingDay(startsAt)
                 setScrollRequest((value) => value + 1)
                 if (matchMedia('(max-width: 999px)').matches) {
@@ -168,17 +167,22 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
               onBook={(startsAt, opener) => {
                 if (quickBookingCharger && bestWindow.data) book({ chargerId: quickBookingCharger.id,
                   chargerName: quickBookingCharger.name, startsAt, hours: bestWindow.data.hours }, opener)
-              }} />}
+              }} />
         </div>
         <DayCalendar section={calendarSection} scroller={calendarScroller} scrollRequest={scrollRequest}
           day={day} now={now} dayOffset={dayOffset} onDayChange={setDayOffset} cleanestStart={start}
           window={window} busyWindow={allBaysBusy ? bestWindow.data : undefined}
-          selection={selection ?? highlighted} windowLoading={!planning && bestWindow.loading}
+          selection={selection ?? highlighted}
           forecast={forecast.data?.slots ?? []} forecastLoading={forecast.loading || forecast.refreshing}
           forecastError={forecast.error} retryForecast={forecast.retry}
           chargers={chargers} reservations={reservations} loading={availability.loading || availability.refreshing}
           error={availability.error} retry={availability.retry} onBook={selectTime}
           onNewBooking={(opener) => book({}, opener)} />
+        <div className="range-planner" ref={plannerSection}>
+          <button type="button" aria-expanded={planning} onClick={() => setPlanning(!planning)}>{t('rangePlanner')}</button>
+          {planning && <ChargingPlanCard today={now.startOf('day')} hours={planHours} onHoursChange={setPlanHours}
+            revision={planRevision} onBook={book} onPlan={showPlan} />}
+        </div>
       </div>
       {selectedBooking && (
         <BookingDialog booking={selectedBooking} preferredHours={booking?.hours} day={day} starts={starts} chargers={chargers}

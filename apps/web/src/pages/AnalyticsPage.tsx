@@ -58,7 +58,6 @@ export function AnalyticsPage({ token, onLogin, onExpired }: {
   }
 
   return <section className="reservation-content">
-    <h2>{t('analytics')}</h2>
     {!token && <div className="feedback"><p>{t('signInToAnalytics')}</p>
       <button type="button" onClick={onLogin}>{t('signIn')}</button></div>}
     {token && <div className="analytics-periods" role="group" aria-label={t('analyticsPeriod')}>
