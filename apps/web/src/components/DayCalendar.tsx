@@ -1,5 +1,5 @@
 import { useLanguage } from '../i18n/language'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
 import { overlapsReservation } from '../calendar/bookingSlots'
@@ -11,6 +11,7 @@ const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '
 const rows = Array.from({ length: 48 }, (_, index) => index)
 
 type Props = {
+  scroller: RefObject<HTMLDivElement | null>
   scrollRequest?: number
   hours: number
   manualDetails: RefObject<HTMLDetailsElement | null>
@@ -53,7 +54,7 @@ export function DayCalendar(props: Props) {
       && busy && !overlapsReservation(start, props.hours, busy) ? [iso] : []
   })
   const chosenStart = options.includes(manualStart) ? manualStart : options[0]
-  const scroller = useRef<HTMLDivElement>(null)
+  const { scroller } = props
   const windowRow = window && getSegment(window.start, window.end, day)?.startRow
   const dayKey = day.toISODate()
 
@@ -61,7 +62,7 @@ export function DayCalendar(props: Props) {
     const container = scroller.current
     if (!container || windowLoading) return
     container.scrollTop = (windowRow === undefined ? 14 : Math.max(0, windowRow - 2)) * rowHeight
-  }, [dayKey, windowRow, windowLoading, props.scrollRequest])
+  }, [scroller, dayKey, windowRow, windowLoading, props.scrollRequest])
   const hasForecast = props.forecast.some(({ start, end }) =>
     Date.parse(start) < day.plus({ days: 1 }).toMillis() && Date.parse(end) > day.toMillis())
 

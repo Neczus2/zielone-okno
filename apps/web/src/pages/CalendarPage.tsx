@@ -30,6 +30,8 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
       .diff(DateTime.local().startOf('day'), 'days').days)) : 0)
   const [plan, setPlan] = useState<ChargingPlan['plan']>(null)
 
+  const calendarScroller = useRef<HTMLDivElement>(null)
+  const successStatus = useRef<HTMLParagraphElement>(null)
   const bookingOpener = useRef<HTMLElement>(undefined)
   const manualDetails = useRef<HTMLDetailsElement>(null)
   const [manualTarget, setManualTarget] = useState<Booking>()
@@ -91,8 +93,8 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     onCloseBooking()
     requestAnimationFrame(() => {
       const opener = bookingOpener.current
-      if (opener?.isConnected && !opener.matches(':disabled')) opener.focus()
-      else focusManualBooking()
+      if (opener?.isConnected && !opener.matches(':disabled')) opener.focus({ preventScroll: true })
+      else calendarScroller.current?.focus({ preventScroll: true })
     })
   }
 
@@ -113,7 +115,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   return (
     <main className="shell calendar-page">
       <h1>{t('planCharging')}</h1>
-      {success && successStart && successEnd && <p className="status-note" role="status">{t('bookingSuccess', {
+      {success && successStart && successEnd && <p className="status-note" role="status" ref={successStatus} tabIndex={-1}>{t('bookingSuccess', {
         name: success.name, start: successStart.toFormat('ccc, d MMM, HH:mm'),
         end: successEnd.toFormat(successStart.hasSame(successEnd, 'day') ? 'HH:mm' : 'ccc, d MMM, HH:mm'),
       })}</p>}
@@ -140,7 +142,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
                   chargerName: quickBookingCharger.name, startsAt, hours }, opener)
               }} />}
         </div>
-        <DayCalendar scrollRequest={scrollRequest} hours={hours} manualDetails={manualDetails} manualTarget={manualTarget}
+        <DayCalendar scroller={calendarScroller} scrollRequest={scrollRequest} hours={hours} manualDetails={manualDetails} manualTarget={manualTarget}
           day={day} now={now} dayOffset={dayOffset} onDayChange={setDayOffset} cleanestStart={start}
           window={window} windowLoading={!planning && bestWindow.loading}
           forecast={forecast.data?.slots ?? []} forecastLoading={forecast.loading || forecast.refreshing}
@@ -157,10 +159,11 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
             setManualTarget({ ...booking, startsAt })
             requestAnimationFrame(focusManualBooking)
           }} onExpired={onExpired} onSuccess={(startsAt, endsAt) => {
-            closeBooking()
+            onCloseBooking()
             refreshAvailability()
             showBookingDay(startsAt)
             setSuccess({ name: booking.chargerName, start: startsAt, end: endsAt })
+            requestAnimationFrame(() => successStatus.current?.focus())
           }} />
       )}
     </main>
