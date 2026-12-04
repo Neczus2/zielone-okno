@@ -30,6 +30,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
       .diff(DateTime.local().startOf('day'), 'days').days)) : 0)
   const [plan, setPlan] = useState<ChargingPlan['plan']>(null)
 
+  const calendarSection = useRef<HTMLElement>(null)
   const calendarScroller = useRef<HTMLDivElement>(null)
   const successStatus = useRef<HTMLParagraphElement>(null)
   const bookingOpener = useRef<HTMLElement>(undefined)
@@ -128,7 +129,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
             <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>{t('planSlot')}</button>
           </div>
           {planning ? <ChargingPlanCard today={now.startOf('day')} hours={hours} revision={planRevision} onBook={book} onPlan={showPlan} />
-            : <BestWindowCard {...bestWindow} canBook={!!quickBookingCharger}
+            : <BestWindowCard {...bestWindow} chargerName={quickBookingCharger?.name}
               bookingAvailability={windowChargers.loading || windowChargers.refreshing
                 ? 'loading' : windowChargers.error ? 'error'
                   : quickBookingCharger ? 'free' : 'busy'}
@@ -137,13 +138,17 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
               onShowCalendar={(startsAt) => {
                 showBookingDay(startsAt)
                 setScrollRequest((value) => value + 1)
+                if (matchMedia('(max-width: 999px)').matches) {
+                  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+                  requestAnimationFrame(() => calendarSection.current?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' }))
+                }
               }}
               onBook={(startsAt, opener) => {
                 if (quickBookingCharger) book({ chargerId: quickBookingCharger.id,
                   chargerName: quickBookingCharger.name, startsAt, hours }, opener)
               }} />}
         </div>
-        <DayCalendar scroller={calendarScroller} scrollRequest={scrollRequest} hours={hours} manualDetails={manualDetails} manualTarget={manualTarget}
+        <DayCalendar section={calendarSection} scroller={calendarScroller} scrollRequest={scrollRequest} hours={hours} manualDetails={manualDetails} manualTarget={manualTarget}
           day={day} now={now} dayOffset={dayOffset} onDayChange={setDayOffset} cleanestStart={start}
           window={window} windowLoading={!planning && bestWindow.loading}
           forecast={forecast.data?.slots ?? []} forecastLoading={forecast.loading || forecast.refreshing}

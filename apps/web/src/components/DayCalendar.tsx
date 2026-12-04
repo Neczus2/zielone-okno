@@ -11,6 +11,7 @@ const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '
 const rows = Array.from({ length: 48 }, (_, index) => index)
 
 type Props = {
+  section?: RefObject<HTMLElement | null>
   scroller: RefObject<HTMLDivElement | null>
   scrollRequest?: number
   hours: number
@@ -67,7 +68,7 @@ export function DayCalendar(props: Props) {
     Date.parse(start) < day.plus({ days: 1 }).toMillis() && Date.parse(end) > day.toMillis())
 
   return (
-    <section className="calendar" aria-labelledby="calendar-title">
+    <section ref={props.section} className="calendar" aria-labelledby="calendar-title">
       <div className="calendar-toolbar">
         <div>
           <h2 id="calendar-title">{t('calendarAll')}</h2>

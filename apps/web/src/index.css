@@ -138,6 +138,10 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
 
 .best-window { padding: 20px 24px; border-radius: 12px; background: var(--accent-fill); color: var(--on-accent); }
 .best-window h2 { margin-bottom: 8px; }
+.window-actions { display: grid; gap: 8px; margin-top: 12px; }
+.window-actions button { min-height: 44px; margin: 0; }
+.window-actions .show-window { background: transparent; border-color: var(--on-accent-line); color: var(--on-accent); }
+.window-actions .show-window:hover { border-color: var(--on-accent); }
 .plan-card { display: grid; gap: 12px; }
 .plan-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .plan-fields label { display: grid; gap: 4px; }

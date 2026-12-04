@@ -3,24 +3,31 @@ import { DateTime } from 'luxon'
 import { ApiError } from '../api/client'
 import type { ChargingWindow } from '../api/types'
 
+const weekdays = ['windowMonday', 'windowTuesday', 'windowWednesday', 'windowThursday',
+  'windowFriday', 'windowSaturday', 'windowSunday'] as const
+
 type Props = {
   data?: ChargingWindow; error?: Error; loading: boolean; retry: () => void
-  onBook: (start: string, opener: HTMLElement) => void; canBook: boolean
+  onBook: (start: string, opener: HTMLElement) => void; chargerName?: string
   bookingAvailability?: 'loading' | 'error' | 'free' | 'busy'
   retryAvailability?: () => void
   onPlan?: () => void
   onShowCalendar?: (start: string) => void
 }
 
-export function BestWindowCard({ data, error, loading, retry, onBook, canBook,
-  bookingAvailability = canBook ? 'free' : 'busy', retryAvailability, onPlan, onShowCalendar }: Props) {
+export function BestWindowCard({ data, error, loading, retry, onBook, chargerName,
+  bookingAvailability = chargerName ? 'free' : 'busy', retryAvailability, onPlan, onShowCalendar }: Props) {
   const { t, locale, errorText } = useLanguage()
+  const tomorrow = DateTime.now().setZone('Europe/London').plus({ days: 1 })
+  const title = t('windowDaysTitle', {
+    first: t(weekdays[tomorrow.weekday - 1]), second: t(weekdays[tomorrow.plus({ days: 1 }).weekday - 1]),
+  })
   const start = data && DateTime.fromISO(data.start).setLocale(locale)
   const end = data && DateTime.fromISO(data.end).setLocale(locale)
 
   return (
     <section className="best-window" aria-labelledby="best-window-title">
-      <h2 id="best-window-title">{t('cleanestWindow')}</h2>
+      <h2 id="best-window-title">{title}</h2>
       {loading && <div role="status">
         <p>{t('windowLoading')}</p>
         <div className="loading-skeleton" aria-hidden="true"><span /><span /></div>
@@ -57,15 +64,17 @@ export function BestWindowCard({ data, error, loading, retry, onBook, canBook,
               available: data.availableSlots.toLocaleString(locale), expected: data.expectedSlots.toLocaleString(locale),
             })}</p>
           )}
-          <p>{t('windowDays')}</p>
-          {onShowCalendar && <button type="button" onClick={() => onShowCalendar(data.start)}>{t('showInCalendar')}</button>}
-          <p role="status">{t(bookingAvailability === 'loading' ? 'availabilityLoading'
-            : bookingAvailability === 'error' ? 'windowChargerError'
-              : bookingAvailability === 'free' ? 'freeInWindow' : 'noBayInWindow')}</p>
-          {bookingAvailability === 'error' && <button type="button" onClick={retryAvailability}>{t('retry')}</button>}
-          {bookingAvailability === 'busy' && <button type="button" onClick={onPlan}>{t('planSlot')}</button>}
-          <button className="book-window" type="button" disabled={!canBook || bookingAvailability !== 'free' || start.toMillis() < Date.now()}
-            onClick={(event) => onBook(data.start, event.currentTarget)}>{t('bookWindow')}</button>
+          <div className="window-actions">
+            <p role="status">{t(bookingAvailability === 'loading' ? 'availabilityLoading'
+              : bookingAvailability === 'error' ? 'windowChargerError'
+                : bookingAvailability === 'free' ? 'freeInWindow' : 'noBayInWindow', { name: chargerName ?? '' })}</p>
+            {bookingAvailability === 'error' && <button type="button" onClick={retryAvailability}>{t('retry')}</button>}
+            {bookingAvailability === 'busy' && <button type="button" onClick={onPlan}>{t('planSlot')}</button>}
+            <button className="book-window" type="button" disabled={!chargerName || bookingAvailability !== 'free' || start.toMillis() < Date.now()}
+              onClick={(event) => onBook(data.start, event.currentTarget)}>{t('bookWindow')}</button>
+            {onShowCalendar && <button className="show-window" type="button"
+              onClick={() => onShowCalendar(data.start)}>{t('showInCalendar')}</button>}
+          </div>
         </>
       )}
     </section>
