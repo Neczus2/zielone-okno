@@ -40,3 +40,19 @@ it('przekazuje początek okna, gdy rezerwowanie jest dostępne', async () => {
   await userEvent.click(button)
   expect(onBook).toHaveBeenCalledExactlyOnceWith(data.start)
 })
+
+it('gdy wszystkie stanowiska są zajęte, zamiast rezerwacji oferuje planer', async () => {
+  const onPlan = vi.fn()
+  render(<BestWindowCard {...defaults} data={data} canBook={false} onPlan={onPlan} />)
+  expect(screen.getByRole('button', { name: 'Zarezerwuj to okno' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Zaplanuj termin' }))
+  expect(onPlan).toHaveBeenCalledOnce()
+})
+
+it('po błędzie dostępności blokuje rezerwację i pozwala ponowić pobranie', async () => {
+  const retryAvailability = vi.fn()
+  render(<BestWindowCard {...defaults} data={data} bookingAvailability="error" retryAvailability={retryAvailability} />)
+  expect(screen.getByRole('button', { name: 'Zarezerwuj to okno' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  expect(retryAvailability).toHaveBeenCalledOnce()
+})

@@ -63,7 +63,8 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     available: windowChargers.data?.chargers.find(({ id }) => id === charger.id)?.available,
   })) ?? []
   const charger = chargers.find(({ id }) => id === selectedChargerId) ?? chargers[0]
-  const quickBookingCharger = dayMode ? chargers.find(({ available }) => available) ?? charger : charger
+  const quickBookingCharger = dayMode ? chargers.find(({ available }) => available === true)
+    : charger?.available === true ? charger : undefined
   const chargerId = charger?.id
   const reservations = availability.data && Object.fromEntries(availability.data.chargers.map(({ id, reservations }) => [id, reservations]))
 
@@ -123,6 +124,11 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
           </div>
           {planning ? <ChargingPlanCard today={now.startOf('day')} hours={hours} revision={planRevision} onBook={book} onPlan={showPlan} />
             : <BestWindowCard {...bestWindow} canBook={!!quickBookingCharger}
+              bookingAvailability={windowChargers.loading || windowChargers.refreshing || availability.loading
+                ? 'loading' : windowChargers.error || availability.error ? 'error'
+                  : quickBookingCharger ? 'free' : 'busy'}
+              retryAvailability={windowChargers.error ? windowChargers.retry : availability.retry}
+              onPlan={() => setPlanning(true)}
               onBook={(startsAt) => selectTime(startsAt, quickBookingCharger?.id)} />}
         </div>
         <div className="calendar-schedule">

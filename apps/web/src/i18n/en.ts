@@ -19,6 +19,7 @@ export const en = {
   windowChargerError: "Could not check the bays for the cleanest window.",
   chargerLocation: "London, King's Cross",
   freeInWindow: "Free in the cleanest window",
+  noBayInWindow: "No bay is available in this window.",
   busyInWindow: "Booked in the cleanest window",
   duration: "Charging duration",
   cleanestWindow: "Cleanest window",

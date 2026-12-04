@@ -17,6 +17,7 @@ export const pl = {
   windowChargerError: "Nie udało się sprawdzić stanowisk w najlepszym oknie.",
   chargerLocation: "London, King's Cross",
   freeInWindow: "Wolna w najlepszym oknie",
+  noBayInWindow: "Brak wolnego stanowiska w tym oknie.",
   busyInWindow: "Zajęta w najlepszym oknie",
   duration: "Czas ładowania",
   cleanestWindow: "Najczystsze okno",

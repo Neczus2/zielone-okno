@@ -6,9 +6,13 @@ import type { ChargingWindow } from '../api/types'
 type Props = {
   data?: ChargingWindow; error?: Error; loading: boolean; retry: () => void
   onBook: (start: string) => void; canBook: boolean
+  bookingAvailability?: 'loading' | 'error' | 'free' | 'busy'
+  retryAvailability?: () => void
+  onPlan?: () => void
 }
 
-export function BestWindowCard({ data, error, loading, retry, onBook, canBook }: Props) {
+export function BestWindowCard({ data, error, loading, retry, onBook, canBook,
+  bookingAvailability = canBook ? 'free' : 'busy', retryAvailability, onPlan }: Props) {
   const { t, locale, errorText } = useLanguage()
   const start = data && DateTime.fromISO(data.start).setLocale(locale)
   const end = data && DateTime.fromISO(data.end).setLocale(locale)
@@ -52,7 +56,12 @@ export function BestWindowCard({ data, error, loading, retry, onBook, canBook }:
               available: data.availableSlots.toLocaleString(locale), expected: data.expectedSlots.toLocaleString(locale),
             })}</p>
           )}
-          <button className="book-window" type="button" disabled={!canBook || start.toMillis() < Date.now()}
+          <p role="status">{t(bookingAvailability === 'loading' ? 'availabilityLoading'
+            : bookingAvailability === 'error' ? 'windowChargerError'
+              : bookingAvailability === 'free' ? 'freeInWindow' : 'noBayInWindow')}</p>
+          {bookingAvailability === 'error' && <button type="button" onClick={retryAvailability}>{t('retry')}</button>}
+          {bookingAvailability === 'busy' && <button type="button" onClick={onPlan}>{t('planSlot')}</button>}
+          <button className="book-window" type="button" disabled={!canBook || bookingAvailability !== 'free' || start.toMillis() < Date.now()}
             onClick={() => onBook(data.start)}>{t('bookWindow')}</button>
         </>
       )}
