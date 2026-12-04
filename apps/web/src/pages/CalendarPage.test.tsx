@@ -66,3 +66,26 @@ it.each([200, 500])('czeka na dostępność dnia rezerwacji i obsługuje odpowie
   if (status === 200) expect(later).toBeDisabled()
   else expect(later).toBeEnabled()
 })
+
+it('otwiera dialog z godziną i stanowiskiem wybranymi w formularzu ręcznym', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
+    if (url.pathname === '/api/chargers/availability') return Response.json({ chargers })
+    if (url.pathname === '/api/forecast') return Response.json({ slots: [] })
+    return Response.json({}, { status: 422 })
+  }))
+  const user = userEvent.setup()
+  renderCalendar()
+  await screen.findByRole('group', { name: 'Stanowisko B' })
+  await user.click(screen.getByText('Wybierz termin ręcznie'))
+  await user.selectOptions(screen.getByLabelText('Stanowiska ładowania'), 'B')
+  await user.selectOptions(screen.getByLabelText('Początek ładowania'),
+    screen.getByRole('option', { name: '14:30' }))
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'Wybierz termin' })).toHaveFocus()
+  await user.keyboard('{Enter}')
+
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText('Stanowisko B')).toBeInTheDocument()
+  expect(dialog.getByLabelText('Początek ładowania')).toHaveValue('30')
+  expect(dialog.getByRole('option', { name: '14:30' })).toHaveProperty('selected', true)
+})
