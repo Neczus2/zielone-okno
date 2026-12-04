@@ -94,6 +94,7 @@ it.each([undefined, 'Bearer bad-token'])('chroni rezerwacje dla nagłówka %s', 
 
 it.each([
   ['start w przeszłości', { startsAt: '2000-01-01T10:00:00Z' }],
+  ['start o :15 po przeliczeniu offsetu +05:45 na UTC', { startsAt: '2099-01-01T10:00:00+05:45' }],
   ['start o :15', { startsAt: '2099-01-01T10:15:00Z' }],
   ['7 godzin', { hours: 7 }],
 ])('odrzuca rezerwację (%s) przed zapytaniem do bazy', async (_label, change) => {

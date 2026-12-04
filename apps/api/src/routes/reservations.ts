@@ -10,7 +10,7 @@ export const reservationsRouter = Router()
 const idSchema = z.uuid()
 const reservationSchema = z.object({
   chargerId: idSchema,
-  startsAt: dateTime.refine((value) => /T\d{2}:(00|30):00(?:\.0+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)),
+  startsAt: dateTime,
   hours: z.number().int().min(1).max(6),
 })
 
@@ -26,8 +26,11 @@ reservationsRouter.post('/', async (request, response) => {
   if (!body.success) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Podaj ładowarkę, start o :00 lub :30 i czas od 1 do 6 pełnych godzin.')
   }
-  const start = DateTime.fromISO(body.data.startsAt)
-  if (!start.isValid || start.toMillis() < Date.now()) {
+  const start = DateTime.fromISO(body.data.startsAt).toUTC()
+  if (!start.isValid || start.minute % 30 !== 0 || start.second !== 0 || start.millisecond !== 0) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Początek rezerwacji musi wypadać o :00 lub :30 UTC.')
+  }
+  if (start.toMillis() < Date.now()) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Początek rezerwacji nie może być w przeszłości.')
   }
   const userId: string = response.locals.userId
