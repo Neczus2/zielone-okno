@@ -391,6 +391,26 @@ h2, legend { font-size: 1.05rem; font-weight: 700; }
   .booking-fields .duration-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .reservation-group { display: grid; gap: 8px; }
+.reservation-group:not(:last-child) { margin-bottom: 10px; }
+.reservation-subgroup { display: grid; gap: 7px; }
+.reservation-subgroup > h3 { margin: 4px 0 0; font-size: .875rem; }
+.reservation-controls { display: grid; gap: 9px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.reservation-controls label { display: grid; gap: 4px; font-size: .875rem; }
+.reservation-controls select {
+  min-width: 0; min-height: 44px; padding: 5px 8px; font: inherit;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 7px;
+}
+.reservation-controls > label { grid-template-columns: minmax(0, max-content) minmax(0, 12rem); align-items: center; gap: 8px; }
+.reservation-filters summary { cursor: pointer; padding: 9px 0; font-size: .875rem; font-weight: 650; }
+.reservation-filter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+.reservation-results { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.reservation-actions { flex-basis: 100%; padding-top: 6px; border-top: 1px solid var(--line); }
+.reservation-actions button { padding-inline: 8px; border-color: transparent; font-size: .8125rem; }
+.booking-comparison { display: grid; gap: 8px; justify-items: start; }
+.comparison-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; margin: 0; }
+.comparison-results > div { background: var(--selected); padding: 8px; border-radius: 7px; }
+.comparison-results dt { color: var(--muted); font-size: .75rem; }
+.comparison-results dd { margin: 4px 0 0; font-size: .875rem; font-weight: 650; }
 .reservation-list, .energy-sources { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .reservation-item {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;

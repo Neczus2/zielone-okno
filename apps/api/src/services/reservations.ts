@@ -7,9 +7,9 @@ import { fetchForecast, groupEnergyDays, londonDayStart } from './energy.js'
 type Reservation = { id: string; chargerId: string; startsAt: Date; endsAt: Date }
 
 export async function listReservations(userId: string) {
-  const { rows } = await pool.query<Reservation & { chargerName: string }>(`
+  const { rows } = await pool.query<Reservation & { chargerName: string; cleanPercentage: number | null }>(`
     select r.id, r.charger_id as "chargerId", c.name as "chargerName",
-      r.starts_at as "startsAt", r.ends_at as "endsAt"
+      r.starts_at as "startsAt", r.ends_at as "endsAt", r.clean_percentage::float8 as "cleanPercentage"
     from public.reservations r
     join public.chargers c on c.id = r.charger_id
     where r.user_id = $1
