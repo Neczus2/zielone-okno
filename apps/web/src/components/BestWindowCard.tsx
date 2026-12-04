@@ -9,10 +9,11 @@ type Props = {
   bookingAvailability?: 'loading' | 'error' | 'free' | 'busy'
   retryAvailability?: () => void
   onPlan?: () => void
+  onShowCalendar?: (start: string) => void
 }
 
 export function BestWindowCard({ data, error, loading, retry, onBook, canBook,
-  bookingAvailability = canBook ? 'free' : 'busy', retryAvailability, onPlan }: Props) {
+  bookingAvailability = canBook ? 'free' : 'busy', retryAvailability, onPlan, onShowCalendar }: Props) {
   const { t, locale, errorText } = useLanguage()
   const start = data && DateTime.fromISO(data.start).setLocale(locale)
   const end = data && DateTime.fromISO(data.end).setLocale(locale)
@@ -56,6 +57,8 @@ export function BestWindowCard({ data, error, loading, retry, onBook, canBook,
               available: data.availableSlots.toLocaleString(locale), expected: data.expectedSlots.toLocaleString(locale),
             })}</p>
           )}
+          <p>{t('windowDays')}</p>
+          {onShowCalendar && <button type="button" onClick={() => onShowCalendar(data.start)}>{t('showInCalendar')}</button>}
           <p role="status">{t(bookingAvailability === 'loading' ? 'availabilityLoading'
             : bookingAvailability === 'error' ? 'windowChargerError'
               : bookingAvailability === 'free' ? 'freeInWindow' : 'noBayInWindow')}</p>

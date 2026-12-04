@@ -11,6 +11,7 @@ const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '
 const rows = Array.from({ length: 48 }, (_, index) => index)
 
 type Props = {
+  scrollRequest?: number
   hours: number
   manualDetails: RefObject<HTMLDetailsElement | null>
   manualTarget?: { startsAt: string; chargerId: string }
@@ -72,7 +73,7 @@ export function WeekCalendar(props: Props) {
     const mobile = !dayMode && matchMedia('(max-width: 719px)').matches
     const startRow = mobile ? mobileWindowRow : firstWindowRow
     container.scrollTop = (startRow === undefined ? 14 : Math.max(0, startRow - 2)) * rowHeight
-  }, [dayMode, firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay, windowLoading])
+  }, [dayMode, firstDay, windowStart, firstWindowRow, mobileWindowRow, mobileDay, windowLoading, props.scrollRequest])
 
   const forecastEnd = now.startOf('day').plus({ days: 3 })
   const forecastDay = days[mobileDay]

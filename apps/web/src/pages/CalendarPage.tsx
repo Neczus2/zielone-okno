@@ -32,6 +32,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   const [success, setSuccess] = useState<{ name: string; start: string; end: string }>()
   const [planning, setPlanning] = useState(false)
   const [planRevision, setPlanRevision] = useState(0)
+  const [scrollRequest, setScrollRequest] = useState(0)
   const [dayMode, setDayMode] = useState(true)
   const [dayOffset, setDayOffset] = useState(() => booking
     ? Math.max(0, Math.round(DateTime.fromISO(booking.startsAt).startOf('day')
@@ -107,12 +108,12 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   const startDay = window && DateTime.fromISO(window.start)
   const defaultDay = startDay ? Math.max(0, days.findIndex((day) => day.hasSame(startDay, 'day'))) : 0
   const mobileDay = selectedDay?.view === view ? selectedDay.index : defaultDay
-  function showBookingDay(startsAt: string, id: string) {
+  function showBookingDay(startsAt: string, id?: string) {
     const day = DateTime.fromISO(startsAt).startOf('day')
     const offset = Math.max(0, Math.round(day.diff(now.startOf('day'), 'days').days))
     const targetWeek = Math.floor(offset / 7)
     const targetFrom = now.startOf('day').plus({ days: targetWeek * 7 }).toJSDate().toISOString()
-    setSelectedChargerId(id)
+    if (id) setSelectedChargerId(id)
     setDayOffset(offset)
     setWeekOffset(targetWeek)
     setSelectedDay({ view: `${targetFrom}/${start ?? ''}`, index: offset % 7 })
@@ -142,6 +143,12 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
                   : quickBookingCharger ? 'free' : 'busy'}
               retryAvailability={windowChargers.error ? windowChargers.retry : availability.retry}
               onPlan={() => setPlanning(true)}
+              onShowCalendar={(startsAt) => {
+                const freeBay = !windowChargers.error && !windowChargers.refreshing
+                  ? chargers.find(({ available }) => available === true) : undefined
+                showBookingDay(startsAt, dayMode ? undefined : freeBay?.id)
+                setScrollRequest((value) => value + 1)
+              }}
               onBook={(startsAt) => selectTime(startsAt, quickBookingCharger?.id)} />}
         </div>
         <div className="calendar-schedule">
@@ -159,7 +166,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
               </div>
             )}
           </section>}
-          <WeekCalendar hours={hours} manualDetails={manualDetails} manualTarget={manualTarget} days={days} now={now} mobileDay={dayMode ? 0 : mobileDay}
+          <WeekCalendar scrollRequest={scrollRequest} hours={hours} manualDetails={manualDetails} manualTarget={manualTarget} days={days} now={now} mobileDay={dayMode ? 0 : mobileDay}
             onDayChange={(index) => setSelectedDay({ view, index })}
             weekOffset={dayMode ? dayOffset : weekOffset} onWeekChange={(offset) => {
               setSelectedDay(undefined)
