@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
-import type { Booking, Session } from './api/types'
+import type { Session } from './api/types'
 import { clearSession, readSession, saveSession } from './auth/session'
+import type { BookingDraft } from './calendar/bookingSlots'
 import { Header, type Tab } from './components/Header'
 import { CalendarPage } from './pages/CalendarPage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
@@ -13,7 +14,7 @@ export default function App() {
   const { t } = useLanguage()
   const [active, setActive] = useState<Tab>('calendar')
   const [session, setSession] = useState(readSession)
-  const [booking, setBooking] = useState<Booking | null>(null)
+  const [booking, setBooking] = useState<BookingDraft | null>(null)
   const [loginMessage, setLoginMessage] = useState<TextKey>()
   const currentToken = useRef(session?.token)
 
@@ -37,7 +38,6 @@ export default function App() {
     currentToken.current = next.token
     saveSession(next)
     setSession(next)
-    if (booking && Date.parse(booking.startsAt) < Date.now()) setBooking(null)
     setLoginMessage(undefined)
     setActive('calendar')
   }
@@ -54,12 +54,10 @@ export default function App() {
       }} />
       {active === 'calendar' && (
         <CalendarPage token={session?.token} booking={booking} onExpired={expireSession}
-          onCloseBooking={() => setBooking(null)} onBook={(next) => {
+          onBookingChange={setBooking} onLoginToBook={(next) => {
             setBooking(next)
-            if (!session) {
-              setLoginMessage('signInToBook')
-              setActive('login')
-            }
+            setLoginMessage('signInToBook')
+            setActive('login')
           }} />
       )}
       {active === 'login' && <LoginPage focusUsername={!!booking} message={loginMessage && t(loginMessage)} onSuccess={signedIn} />}

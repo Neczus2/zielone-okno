@@ -6,9 +6,10 @@ import { DayCalendar } from './DayCalendar'
 
 const day = DateTime.fromISO('2026-12-02', { zone: 'Europe/Warsaw' }).setLocale('pl')
 const props = {
-  scroller: createRef<HTMLDivElement>(), hours: 2, manualDetails: createRef<HTMLDetailsElement>(), day, now: day, dayOffset: 0,
+  scroller: createRef<HTMLDivElement>(), day, now: day, dayOffset: 0,
   onDayChange: () => {}, cleanestStart: '2026-12-03T10:00:00Z',
-  chargers: [], forecast: [], windowLoading: false, reservations: {}, loading: false, retry: () => {}, onBook: () => {},
+  chargers: [], forecast: [], windowLoading: false, reservations: {}, loading: false, retry: () => {},
+  onBook: () => {}, onNewBooking: () => {},
 }
 
 it('pokazuje siedem dni od dziś i oznacza dzień najczystszego okna', () => {

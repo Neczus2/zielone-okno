@@ -3,29 +3,31 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, getChargers, getChargingWindow, getForecast, getStationAvailability } from '../api/client'
 import type { Booking, ChargingPlan } from '../api/types'
+import { defaultBookingHours, firstFreeStart, getBookingStart, type BookingDraft } from '../calendar/bookingSlots'
+import { getDaySlots } from '../calendar/segments'
 import { BestWindowCard } from '../components/BestWindowCard'
 import { BookingDialog } from '../components/BookingDialog'
 import { ChargingPlanCard } from '../components/ChargingPlanCard'
-import { DurationPicker } from '../components/DurationPicker'
 import { DayCalendar } from '../components/DayCalendar'
 import { useRequest } from '../hooks/useRequest'
 
 type Props = {
   token?: string
-  booking: Booking | null
-  onBook: (booking: Booking) => void
-  onCloseBooking: () => void
+  booking: BookingDraft | null
+  onBookingChange: (booking: BookingDraft | null) => void
+  onLoginToBook: (booking: Booking) => void
   onExpired: (token: string) => void
 }
 
-export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired }: Props) {
+export function CalendarPage({ token, booking, onBookingChange, onLoginToBook, onExpired }: Props) {
   const { t, locale } = useLanguage()
-  const [hours, setHours] = useState(booking?.hours ?? 3)
+  const [windowHours, setWindowHours] = useState(3)
+  const [planHours, setPlanHours] = useState(3)
   const [success, setSuccess] = useState<{ name: string; start: string; end: string }>()
   const [planning, setPlanning] = useState(false)
   const [planRevision, setPlanRevision] = useState(0)
   const [scrollRequest, setScrollRequest] = useState(0)
-  const [dayOffset, setDayOffset] = useState(() => booking
+  const [dayOffset, setDayOffset] = useState(() => booking?.startsAt
     ? Math.max(0, Math.round(DateTime.fromISO(booking.startsAt).startOf('day')
       .diff(DateTime.local().startOf('day'), 'days').days)) : 0)
   const [plan, setPlan] = useState<ChargingPlan['plan']>(null)
@@ -34,8 +36,6 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   const calendarScroller = useRef<HTMLDivElement>(null)
   const successStatus = useRef<HTMLParagraphElement>(null)
   const bookingOpener = useRef<HTMLElement>(undefined)
-  const manualDetails = useRef<HTMLDetailsElement>(null)
-  const [manualTarget, setManualTarget] = useState<Booking>()
   const now = DateTime.local().setLocale(locale)
   const day = now.startOf('day').plus({ days: dayOffset })
   const from = day.toJSDate().toISOString()
@@ -44,7 +44,7 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
   const loadAvailability = useCallback((signal: AbortSignal) => getStationAvailability({ from, to }, signal, token), [from, to, token])
   const availability = useRequest(loadAvailability)
   const forecast = useRequest(getForecast)
-  const loadWindow = useCallback((signal: AbortSignal) => getChargingWindow(hours, signal), [hours])
+  const loadWindow = useCallback((signal: AbortSignal) => getChargingWindow(windowHours, signal), [windowHours])
   const bestWindow = useRequest(loadWindow)
   const start = bestWindow.data?.start
   const end = bestWindow.data?.end
@@ -59,7 +59,27 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     available: windowChargers.data?.chargers.find(({ id }) => id === charger.id)?.available,
   })) ?? []
   const quickBookingCharger = windowChargers.data?.chargers.find(({ available }) => available === true)
+  const bookingAvailability = windowChargers.loading || windowChargers.refreshing ? 'loading'
+    : windowChargers.error ? 'error' : quickBookingCharger ? 'free' : 'busy'
+  const allBaysBusy = bookingAvailability === 'busy' && windowChargers.data?.chargers.length
+    && windowChargers.data.chargers.every(({ available }) => available === false)
   const reservations = availability.data && Object.fromEntries(availability.data.chargers.map(({ id, reservations }) => [id, reservations]))
+  const starts = booking ? getDaySlots(day).map(getBookingStart) : []
+  const bay = booking && (booking.chargerId ? chargers.find(({ id }) => id === booking.chargerId)
+    : chargers.find((charger) => firstFreeStart(starts, now.toMillis(), charger.reservations)))
+  const bookingStart = booking?.startsAt ? DateTime.fromISO(booking.startsAt)
+    : bay ? firstFreeStart(starts, now.toMillis(), bay.reservations) : undefined
+  const bookingHours = booking?.hours ?? (bookingStart && bay && bookingStart >= now
+    ? defaultBookingHours(bookingStart, bay.reservations) : undefined)
+  const selectedBooking = booking && {
+    chargerId: booking.chargerId ?? bay?.id,
+    chargerName: booking.chargerName ?? bay?.name,
+    startsAt: bookingStart?.toUTC().toISO({ suppressMilliseconds: true }) ?? undefined,
+    hours: bookingHours,
+  }
+  const selectedEnd = bookingStart && bookingHours ? bookingStart.plus({ hours: bookingHours }).toISO() : null
+  const selection = selectedBooking?.chargerId && selectedBooking.startsAt && selectedEnd
+    ? { chargerId: selectedBooking.chargerId, start: selectedBooking.startsAt, end: selectedEnd } : undefined
 
   useEffect(() => {
     if (token && availability.error instanceof ApiError && availability.error.status === 401) onExpired(token)
@@ -71,28 +91,22 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
     setPlanRevision((value) => value + 1)
   }
 
-  function book(next: Booking, opener?: HTMLElement) {
+  function book(next: BookingDraft, opener?: HTMLElement) {
     bookingOpener.current = opener
     setSuccess(undefined)
-    showBookingDay(next.startsAt)
-    onBook(next)
+    if (next.startsAt) showBookingDay(next.startsAt)
+    onBookingChange(next)
   }
 
-  function selectTime(startsAt: string, id?: string, opener?: HTMLElement) {
+  function selectTime(startsAt: string, id: string) {
     const target = chargers.find((item) => item.id === id)
     if (target) {
-      book({ chargerId: target.id, chargerName: target.name, startsAt, hours }, opener)
+      book({ chargerId: target.id, chargerName: target.name, startsAt })
     }
   }
 
-  function focusManualBooking() {
-    if (!manualDetails.current) return
-    manualDetails.current.open = true
-    manualDetails.current.querySelector('summary')?.focus()
-  }
-
   function closeBooking() {
-    onCloseBooking()
+    onBookingChange(null)
     requestAnimationFrame(() => {
       const opener = bookingOpener.current
       if (opener?.isConnected && !opener.matches(':disabled')) opener.focus({ preventScroll: true })
@@ -123,16 +137,14 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
       })}</p>}
       <div className="calendar-layout">
         <div className="calendar-planner">
-          <DurationPicker hours={hours} onChange={setHours} />
           <div className="segmented">
             <button type="button" aria-pressed={!planning} onClick={() => setPlanning(false)}>{t('nextDays')}</button>
             <button type="button" aria-pressed={planning} onClick={() => setPlanning(true)}>{t('planSlot')}</button>
           </div>
-          {planning ? <ChargingPlanCard today={now.startOf('day')} hours={hours} revision={planRevision} onBook={book} onPlan={showPlan} />
-            : <BestWindowCard {...bestWindow} chargerName={quickBookingCharger?.name}
-              bookingAvailability={windowChargers.loading || windowChargers.refreshing
-                ? 'loading' : windowChargers.error ? 'error'
-                  : quickBookingCharger ? 'free' : 'busy'}
+          {planning ? <ChargingPlanCard today={now.startOf('day')} hours={planHours} onHoursChange={setPlanHours}
+            revision={planRevision} onBook={book} onPlan={showPlan} />
+            : <BestWindowCard {...bestWindow} hours={windowHours} onHoursChange={setWindowHours}
+              chargerName={quickBookingCharger?.name} bookingAvailability={bookingAvailability}
               retryAvailability={windowChargers.retry}
               onPlan={() => setPlanning(true)}
               onShowCalendar={(startsAt) => {
@@ -144,32 +156,30 @@ export function CalendarPage({ token, booking, onBook, onCloseBooking, onExpired
                 }
               }}
               onBook={(startsAt, opener) => {
-                if (quickBookingCharger) book({ chargerId: quickBookingCharger.id,
-                  chargerName: quickBookingCharger.name, startsAt, hours }, opener)
+                if (quickBookingCharger && bestWindow.data) book({ chargerId: quickBookingCharger.id,
+                  chargerName: quickBookingCharger.name, startsAt, hours: bestWindow.data.hours }, opener)
               }} />}
         </div>
-        <DayCalendar section={calendarSection} scroller={calendarScroller} scrollRequest={scrollRequest} hours={hours} manualDetails={manualDetails} manualTarget={manualTarget}
+        <DayCalendar section={calendarSection} scroller={calendarScroller} scrollRequest={scrollRequest}
           day={day} now={now} dayOffset={dayOffset} onDayChange={setDayOffset} cleanestStart={start}
-          window={window} windowLoading={!planning && bestWindow.loading}
+          window={window} busyWindow={allBaysBusy ? bestWindow.data : undefined}
+          selection={selection} windowLoading={!planning && bestWindow.loading}
           forecast={forecast.data?.slots ?? []} forecastLoading={forecast.loading || forecast.refreshing}
           forecastError={forecast.error} retryForecast={forecast.retry}
           chargers={chargers} reservations={reservations} loading={availability.loading || availability.refreshing}
-          error={availability.error} retry={availability.retry} onBook={selectTime} />
+          error={availability.error} retry={availability.retry} onBook={selectTime}
+          onNewBooking={(opener) => book({}, opener)} />
       </div>
-      {token && booking && (
-        <BookingDialog booking={booking} token={token} onClose={closeBooking}
-          reservations={reservations?.[booking.chargerId]} availabilityLoading={availability.loading || availability.refreshing}
-          onConflict={refreshAvailability}
-          onChooseAnother={(startsAt) => {
-            onCloseBooking()
-            showBookingDay(startsAt)
-            setManualTarget({ ...booking, startsAt })
-            requestAnimationFrame(focusManualBooking)
-          }} onExpired={onExpired} onSuccess={(startsAt, endsAt) => {
-            onCloseBooking()
+      {selectedBooking && (
+        <BookingDialog booking={selectedBooking} preferredHours={booking?.hours} day={day} starts={starts} chargers={chargers}
+          forecast={forecast.data?.slots ?? []} token={token} onChange={onBookingChange} onClose={closeBooking}
+          availabilityLoading={availability.loading || availability.refreshing} availabilityError={availability.error}
+          retryAvailability={availability.retry} onLogin={onLoginToBook} onConflict={refreshAvailability}
+          onExpired={onExpired} onSuccess={(saved, endsAt) => {
+            onBookingChange(null)
             refreshAvailability()
-            showBookingDay(startsAt)
-            setSuccess({ name: booking.chargerName, start: startsAt, end: endsAt })
+            showBookingDay(saved.startsAt)
+            setSuccess({ name: saved.chargerName, start: saved.startsAt, end: endsAt })
             requestAnimationFrame(() => successStatus.current?.focus())
           }} />
       )}
