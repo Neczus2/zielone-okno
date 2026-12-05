@@ -40,6 +40,7 @@ export const en = {
   currentBooking: "Your time",
   cleanestAlternative: "Cleanest available alternative",
   noComparableBooking: "No other available time has a complete forecast on this day.",
+  noCleanerBooking: "There is no cleaner available time on this day.",
   chooseAlternative: "Choose this time",
   sameTimeAlternative: "Charge point {name} is available at the same time.",
   nextTimeAlternative: "The next available time is {time} at charge point {name}.",

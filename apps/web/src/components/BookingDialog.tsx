@@ -72,9 +72,11 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
   const submitReason = !status && (conflict ? t('bookingConflict')
     : !bay ? t('bookingChooseBay') : startUnavailable || (hours ? blockedDurations.get(hours) : t('bookingChooseDuration')))
   const cleanShare = start && hours ? getBookingCleanShare(start, hours, forecast) : undefined
-  const cleanPercentage = cleanShare === undefined ? undefined : new Intl.NumberFormat(locale, {
+  const cleanTenths = cleanShare === undefined ? undefined : Math.round(cleanShare * 10)
+  const percentage = new Intl.NumberFormat(locale, {
     style: 'percent', maximumFractionDigits: 1,
-  }).format(cleanShare / 100)
+  })
+  const cleanPercentage = cleanTenths === undefined ? undefined : percentage.format(cleanTenths / 1000)
   const currentComparison = startsAt && hours && cleanShare !== undefined ? `${startsAt}/${hours}` : undefined
   const compareFrom = day.startOf('day').toJSDate().toISOString()
   const compareTo = day.startOf('day').plus({ days: 1 }).toJSDate().toISOString()
@@ -85,6 +87,11 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
   const comparison = useRequest(comparing ? loadComparison : null)
   const plan = comparison.data?.plan
   const alternative = plan && startsAt && Date.parse(plan.start) !== Date.parse(startsAt) ? plan : null
+  const alternativeTenths = alternative && hours ? Math.round((
+    getBookingCleanShare(DateTime.fromISO(alternative.start), hours, forecast) ?? alternative.cleanPercentage
+  ) * 10) : undefined
+  const improvement = alternativeTenths === undefined || cleanTenths === undefined
+    ? 0 : (alternativeTenths - cleanTenths) / 10
   const stationSuggestion = conflict && !status && start && hours
     ? starts.filter((time) => time.toMillis() >= Math.max(now, start.toMillis()))
       .map((time) => ({ time, station: chargers.find((charger) =>
@@ -285,18 +292,20 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
             {comparison.error && <div className="feedback">
               <p role="alert">{errorText(comparison.error)}</p><button type="button" onClick={comparison.retry}>{t('retry')}</button>
             </div>}
-            {comparison.data && !alternative && <p role="status">{t('noComparableBooking')}</p>}
-            {alternative && <>
+            {comparison.data && improvement <= 0 && <p role="status">
+              {t(alternative ? 'noCleanerBooking' : 'noComparableBooking')}
+            </p>}
+            {alternative && alternativeTenths !== undefined && improvement > 0 && <>
               <dl className="comparison-results">
                 <div><dt>{t('currentBooking')}</dt><dd>{start && formatSlotTime(start)} · {cleanPercentage}</dd></div>
                 <div><dt>{t('cleanestAlternative')}</dt><dd>
                   {formatSlotTime(DateTime.fromISO(alternative.start, { zone: day.zone, locale }))} · {alternative.chargerName} · {
-                    new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(alternative.cleanPercentage / 100)
+                    percentage.format(alternativeTenths / 1000)
                   }</dd></div>
               </dl>
-              {cleanShare !== undefined && <p className="muted">{new Intl.NumberFormat(locale, {
+              <p className="muted">{new Intl.NumberFormat(locale, {
                 maximumFractionDigits: 1, signDisplay: 'exceptZero',
-              }).format(alternative.cleanPercentage - cleanShare)} {t('percentagePoints')}</p>}
+              }).format(improvement)} {t('percentagePoints')}</p>
               <button type="button" disabled={submitting} onClick={() => {
                 onChange({ chargerId: alternative.chargerId, chargerName: alternative.chargerName,
                   startsAt: alternative.start, hours, comparisonStartsAt: startsAt })

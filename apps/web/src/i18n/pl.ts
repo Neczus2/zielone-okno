@@ -38,6 +38,7 @@ export const pl = {
   currentBooking: "Twój termin",
   cleanestAlternative: "Najczystsza wolna alternatywa",
   noComparableBooking: "Brak innego wolnego terminu z pełną prognozą tego dnia.",
+  noCleanerBooking: "Brak czystszego wolnego terminu w tym dniu.",
   chooseAlternative: "Wybierz ten termin",
   sameTimeAlternative: "O tej samej godzinie wolne jest stanowisko {name}.",
   nextTimeAlternative: "Najbliższy wolny termin to {time} na stanowisku {name}.",

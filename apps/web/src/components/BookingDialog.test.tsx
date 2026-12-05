@@ -157,3 +157,49 @@ it('pokazuje średnią i koniec przez północ tylko z kompletną prognozą dla 
   expect(screen.getByText('Brak pełnej prognozy.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Zarezerwuj' })).toBeEnabled()
 })
+
+it('po wybraniu czystszego terminu nie podpowiada powrotu do gorszego', async () => {
+  const first = DateTime.fromISO(booking.startsAt)
+  const forecast = Array.from({ length: 8 }, (_, index) => ({
+    start: first.plus({ minutes: index * 30 }).toUTC().toISO()!,
+    end: first.plus({ minutes: (index + 1) * 30 }).toUTC().toISO()!,
+    cleanPercentage: index < 4 ? 39.3 : 40.1,
+  }))
+  const fetcher = vi.fn(async (url: URL) => {
+    const later = url.searchParams.get('excludeStart') === '2026-12-02T10:00:00Z'
+    return Response.json({ plan: { chargerId: bay.id, chargerName: bay.name,
+      start: forecast[later ? 4 : 0].start, end: forecast[later ? 7 : 3].end,
+      cleanPercentage: later ? 40.1 : 39.3,
+    }, reason: null, forecastUntil: forecast[7].end })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  open({ forecast })
+  const user = userEvent.setup()
+  const compare = screen.getByRole('button', { name: 'Porównaj z moim terminem' })
+  await user.click(compare)
+  expect(await screen.findByText('+0,8 pkt proc.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Wybierz ten termin' }))
+  expect(compare).toHaveAttribute('aria-expanded', 'false')
+
+  await user.click(compare)
+  expect(await screen.findByText('Brak czystszego wolnego terminu w tym dniu.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Wybierz ten termin' })).not.toBeInTheDocument()
+  expect(screen.getByRole('option', { name: '13:00' })).toHaveProperty('selected', true)
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+it('traktuje udziały wyświetlane z tą samą wartością jako remis', async () => {
+  const first = DateTime.fromISO(booking.startsAt)
+  const forecast = Array.from({ length: 4 }, (_, index) => ({
+    start: first.plus({ minutes: index * 30 }).toUTC().toISO()!,
+    end: first.plus({ minutes: (index + 1) * 30 }).toUTC().toISO()!,
+    cleanPercentage: 39.3,
+  }))
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ plan: { chargerId: bay.id, chargerName: bay.name,
+    start: '2026-12-02T12:00:00Z', end: '2026-12-02T14:00:00Z', cleanPercentage: 39.34,
+  }, reason: null, forecastUntil: '2026-12-02T14:00:00Z' })))
+  open({ forecast })
+  await userEvent.click(screen.getByRole('button', { name: 'Porównaj z moim terminem' }))
+  expect(await screen.findByText('Brak czystszego wolnego terminu w tym dniu.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Wybierz ten termin' })).not.toBeInTheDocument()
+})
