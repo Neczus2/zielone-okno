@@ -1,15 +1,17 @@
 import { useLanguage } from '../i18n/language'
-import { useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { DateTime } from 'luxon'
 import type { Charger, ForecastSlot, Reservation } from '../api/types'
 import { getBookingStart } from '../calendar/bookingSlots'
 import { clipSegment, formatSlotTime, getDaySlots, getSegment } from '../calendar/segments'
 import { PurityStrip, purityBands } from './PurityStrip'
 
+export type CalendarJump = { kind?: 'window' | 'reservation' }
+
 type Props = {
-  section?: RefObject<HTMLElement | null>
   scroller: RefObject<HTMLDivElement | null>
-  scrollRequest?: number
+  jump?: CalendarJump
+  windowLoading?: boolean
   day: DateTime
   now: DateTime
   dayOffset: number
@@ -39,14 +41,20 @@ export function DayCalendar(props: Props) {
   const firstOffset = Math.floor(dayOffset / 7) * 7
   const firstDay = now.startOf('day').plus({ days: firstOffset })
   const cleanestDay = props.cleanestStart && DateTime.fromISO(props.cleanestStart)
-  const { scroller, selection } = props
+  const { scroller, selection, jump, windowLoading, loading } = props
+  const jumpTarget = useRef<HTMLElement | null>(null)
+  const lastJump = useRef<CalendarJump>(undefined)
+  function setJumpTarget(element: HTMLElement | null) {
+    jumpTarget.current = element
+  }
   const selectedSegment = selection ? getSegment(selection.start, selection.end, day) : null
   const busySegment = props.busyWindow ? getSegment(props.busyWindow.start, props.busyWindow.end, day) : null
   const bestSegment = window ? getSegment(window.start, window.end, day) : null
   const dayKey = day.toISODate()
-  const [expandedDay, setExpandedDay] = useState<{ day: string | null; scrollRequest?: number }>()
-  const fullDay = expandedDay?.day === dayKey && expandedDay.scrollRequest === props.scrollRequest
-  const target = selectedSegment ?? bestSegment ?? busySegment
+  const [expandedDay, setExpandedDay] = useState<{ day: string | null; jump?: CalendarJump }>()
+  const fullDay = expandedDay?.day === dayKey && expandedDay.jump === jump
+  const windowSegment = bestSegment ?? busySegment
+  const target = jump?.kind === 'window' ? windowSegment ?? selectedSegment : selectedSegment ?? windowSegment
   const elapsedRows = now.diff(day, 'minutes').minutes / 30
   const anchor = target?.startRow ?? elapsedRows
   const rowCount = fullDay ? rows.length : Math.min(rows.length, Math.max(12, Math.ceil((target?.rowCount ?? 0) / 2) * 2 + 4))
@@ -74,8 +82,22 @@ export function DayCalendar(props: Props) {
     Date.parse(start) < day.plus({ days: 1 }).toMillis() && Date.parse(end) > day.toMillis())
   const missingForecast = !hasForecast && !props.forecastLoading && !props.forecastError
 
+  useEffect(() => {
+    if (!jump?.kind || jump === lastJump.current || loading || (jump.kind === 'window' && windowLoading)) return
+    const grid = scroller.current
+    const marker = jumpTarget.current
+    if (!grid) return
+
+    lastJump.current = jump
+    const focusTarget = marker?.closest('[aria-hidden="true"]') ? grid : marker ?? grid
+    focusTarget.focus({ preventScroll: true })
+    const scrollTarget = marker ?? grid
+    const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    scrollTarget.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: reducedMotion ? 'instant' : 'smooth' })
+  }, [jump, loading, scroller, windowLoading])
+
   return (
-    <section ref={props.section} className="calendar" aria-labelledby="calendar-title">
+    <section className="calendar" aria-labelledby="calendar-title">
       <div className="calendar-toolbar">
         <h2 id="calendar-title">{t('calendarAll')}</h2>
         <button type="button" onClick={(event) => props.onNewBooking(event.currentTarget)}>{t('bookingTitle')}</button>
@@ -123,7 +145,7 @@ export function DayCalendar(props: Props) {
           </ul>
         </details>
         <button type="button" aria-expanded={fullDay} aria-controls="calendar-hours"
-          onClick={() => setExpandedDay(fullDay ? undefined : { day: dayKey, scrollRequest: props.scrollRequest })}>
+          onClick={() => setExpandedDay(fullDay ? undefined : { day: dayKey, jump })}>
           {t(fullDay ? 'compactCalendar' : 'fullCalendar')}
         </button>
       </div>
@@ -148,7 +170,8 @@ export function DayCalendar(props: Props) {
                   {formatSlotTime(start)}
                 </div>
               ))}
-              {busyMarker && <span className="window-outline window-time-marker" style={position(busyMarker)} />}
+              {busyMarker && <span ref={jump?.kind === 'window' ? setJumpTarget : undefined}
+                className="window-outline window-time-marker" style={position(busyMarker)} />}
             </div>
             <PurityStrip key={dayKey} day={day} slots={props.forecast} firstRow={firstRow} totalRows={rowCount} />
             {chargers.map(({ id, name }) => {
@@ -179,18 +202,26 @@ export function DayCalendar(props: Props) {
                     const segment = clip(getSegment(reservation.startsAt, reservation.endsAt, day))
                     if (!segment) return null
                     const [startLabel, endLabel] = segmentTimes(segment)
+                    const isJumpTarget = jump?.kind === 'reservation' && selection?.chargerId === id && reservation.isOwn
+                      && Date.parse(reservation.startsAt) === Date.parse(selection.start)
+                      && Date.parse(reservation.endsAt) === Date.parse(selection.end)
                     return (
                       <div className={`reservation ${reservation.isOwn ? 'own' : ''}`}
                         key={`${reservation.startsAt}/${reservation.endsAt}`}
+                        ref={isJumpTarget ? setJumpTarget : undefined}
+                        tabIndex={isJumpTarget ? -1 : undefined}
                         style={position(segment)}>
                         <span className="sr-only">{t(reservation.isOwn ? 'ownBooking' : 'busy')} {startLabel} {t('to')} {endLabel}</span>
                         <span aria-hidden="true" className="block-status">{t(reservation.isOwn ? 'ownBooking' : 'busy')}</span>
                         {reservation.isOwn && <span aria-hidden="true" className="block-status-short">{t('ownBookingShort')}</span>}
+                        {isJumpTarget && <span aria-hidden="true" className="block-time">{startLabel}–{endLabel}</span>}
                       </div>
                     )
                   })}
                   {best && bestTimes && (
-                    <div className="window-outline" style={position(best)}>
+                    <div className="window-outline" style={position(best)}
+                      ref={jump?.kind === 'window' && !busyMarker ? setJumpTarget : undefined}
+                      tabIndex={jump?.kind === 'window' ? -1 : undefined}>
                       <span className={overlap ? 'sr-only' : 'block-status'}>{t(window?.chargerId ? 'bestFree' : 'cleanestWindow')}</span>
                       {!overlap && <>
                         <span aria-hidden="true" className="block-status-short">{t('windowShort')}</span>

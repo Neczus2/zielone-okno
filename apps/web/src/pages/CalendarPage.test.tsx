@@ -89,6 +89,57 @@ it('domyślnie pokazuje dzień rekomendacji i zachowuje ręcznie wybraną datę'
   expect(screen.getByRole('button', { name: /3 grudnia 2026/, pressed: true })).toBeInTheDocument()
 })
 
+it('przenosi fokus na pole rekomendacji także na szerokim ekranie', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
+    if (url.pathname === '/api/chargers/availability') return Response.json({ chargers })
+    if (url.pathname === '/api/chargers') return Response.json({
+      chargers: chargers.map((bay) => ({ ...bay, available: bay.id === 'B' })),
+    })
+    if (url.pathname === '/api/forecast') return Response.json({ slots: [] })
+    return Response.json(bestWindow)
+  }))
+  renderCalendar()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: /3 grudnia 2026/ }))
+  await user.click(await screen.findByRole('button', { name: 'Pokaż w kalendarzu' }))
+
+  expect(screen.getByRole('button', { name: /2 grudnia 2026/, pressed: true })).toBeInTheDocument()
+  const track = await screen.findByRole('group', { name: 'Stanowisko B' })
+  const time = await within(track).findByText('11:00–14:00')
+  expect(time.closest('.window-outline')).toHaveFocus()
+})
+
+it('otwiera dzień zapisanej rezerwacji i ustawia fokus na jej bloku po pobraniu dostępności', async () => {
+  const reservation = { id: 'saved', chargerId: 'B', chargerName: 'B',
+    startsAt: '2026-11-30T20:30:00Z', endsAt: '2026-11-30T21:30:00Z', cleanPercentage: null }
+  let finishAvailability: (response: Response) => void = () => {}
+  const availability = new Promise<Response>((resolve) => { finishAvailability = resolve })
+  vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
+    if (url.pathname === '/api/chargers/availability') {
+      return url.searchParams.get('from') === '2026-11-29T23:00:00.000Z' ? availability : Response.json({ chargers })
+    }
+    if (url.pathname === '/api/chargers') return Response.json({ chargers })
+    if (url.pathname === '/api/forecast') return Response.json({ slots: [] })
+    if (url.pathname === '/api/reservations') return Response.json({ reservations: [reservation] })
+    return Response.json(bestWindow)
+  }))
+  localStorage.setItem('zielone-okno-session', JSON.stringify({ token: 'test', user: { id: 'tester', username: 'kierowca' } }))
+  render(<App />)
+  localStorage.removeItem('zielone-okno-session')
+  const user = userEvent.setup()
+  await user.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Moje rezerwacje' }))
+  await user.click(await screen.findByRole('button', { name: 'Pokaż w kalendarzu' }))
+
+  expect(await screen.findByRole('button', { name: /30 listopada 2026/, pressed: true })).toBeInTheDocument()
+  await act(() => finishAvailability(Response.json({ chargers: chargers.map((bay) => bay.id === 'B'
+    ? { ...bay, reservations: [{ startsAt: reservation.startsAt, endsAt: reservation.endsAt, isOwn: true }] }
+    : bay) })))
+  const track = await screen.findByRole('group', { name: 'Stanowisko B' })
+  const time = within(track).getByText('21:30–22:30')
+  expect(time.closest('.reservation')).toHaveFocus()
+})
+
 it('otwiera panel z klawiatury i zmienia stanowisko, start i domyślną długość', async () => {
   const withBusySlot = chargers.map((charger) => charger.name !== 'B' ? charger : {
     ...charger, reservations: [{ startsAt: '2026-12-01T15:30Z', endsAt: '2026-12-01T17:00Z', isOwn: false }],
@@ -175,6 +226,7 @@ it('oznacza zajęte okno i otwiera formularz z wolnym terminem w dniu rekomendac
   await user.click(await screen.findByRole('button', { name: 'Pokaż w kalendarzu' }))
   expect(await screen.findByText(/Najczystsze okno · wszystkie stanowiska/)).toBeInTheDocument()
   expect(container.querySelector('.time-scale .window-time-marker')).toBeInTheDocument()
+  expect(container.querySelector('.calendar-scroll')).toHaveFocus()
   expect(screen.queryByRole('button', { name: 'Szukaj w wybranym zakresie' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /1 grudnia 2026/ }))
   const opener = screen.getByRole('button', { name: 'Wybierz inny termin' })

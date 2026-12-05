@@ -7,7 +7,7 @@ import { defaultBookingHours, firstFreeStart, getBookingStart, overlapsReservati
 import { getDaySlots } from '../calendar/segments'
 import { BestWindowCard } from '../components/BestWindowCard'
 import { BookingDialog } from '../components/BookingDialog'
-import { DayCalendar } from '../components/DayCalendar'
+import { DayCalendar, type CalendarJump } from '../components/DayCalendar'
 import { useRequest } from '../hooks/useRequest'
 
 type Props = {
@@ -27,12 +27,13 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
   const { t, locale } = useLanguage()
   const [windowHours, setWindowHours] = useState(3)
   const [success, setSuccess] = useState<{ name: string; start: string; end: string }>()
-  const [scrollRequest, setScrollRequest] = useState(0)
+  const [calendarJump, setCalendarJump] = useState<CalendarJump>(() => ({
+    kind: highlightedReservation ? 'reservation' : undefined,
+  }))
   const [selectedDayOffset, setSelectedDayOffset] = useState(() => {
     const start = booking?.startsAt ?? highlightedReservation?.startsAt
     return start ? getDayOffset(start, DateTime.local()) : undefined
   })
-  const calendarSection = useRef<HTMLElement>(null)
   const calendarScroller = useRef<HTMLDivElement>(null)
   const successStatus = useRef<HTMLParagraphElement>(null)
   const bookingOpener = useRef<HTMLElement>(undefined)
@@ -97,10 +98,6 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
     if (token && availability.error instanceof ApiError && availability.error.status === 401) onExpired(token)
   }, [availability.error, token, onExpired])
 
-  useEffect(() => {
-    if (highlightedReservation) calendarSection.current?.scrollIntoView?.({ block: 'start' })
-  }, [highlightedReservation])
-
   function refreshAvailability() {
     availability.retry()
     windowChargers.retry()
@@ -108,6 +105,7 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
 
   function book(next: BookingDraft, opener?: HTMLElement, date = day.toISODate()!) {
     bookingOpener.current = opener
+    if (calendarJump.kind) setCalendarJump({})
     setSuccess(undefined)
     showBookingDay(next.startsAt ?? date)
     onBookingChange(next)
@@ -134,6 +132,7 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
   }
 
   function changeCalendarDay(offset: number) {
+    if (calendarJump.kind) setCalendarJump({})
     setSelectedDayOffset(offset)
     if (selectedBooking && offset !== dayOffset) {
       onBookingChange({ chargerId: selectedBooking.chargerId, chargerName: selectedBooking.chargerName })
@@ -162,6 +161,7 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
       <div className="calendar-layout">
         <div className="calendar-planner">
           <BestWindowCard {...bestWindow} forecast={forecast.data?.slots} hours={windowHours} onHoursChange={(hours) => {
+                if (calendarJump.kind) setCalendarJump({})
                 setSelectedDayOffset(dayOffset)
                 setWindowHours(hours)
               }}
@@ -170,18 +170,14 @@ export function CalendarPage({ token, booking, highlightedReservation, onBooking
               onChooseOtherTime={(startsAt, opener) => book({}, opener, startsAt)}
               onShowCalendar={(startsAt) => {
                 changeCalendarDay(Math.max(0, getDayOffset(startsAt, now)))
-                setScrollRequest((value) => value + 1)
-                if (matchMedia('(max-width: 999px)').matches) {
-                  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-                  requestAnimationFrame(() => calendarSection.current?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' }))
-                }
+                setCalendarJump({ kind: 'window' })
               }}
               onBook={(startsAt, opener) => {
                 if (quickBookingCharger && bestWindow.data) book({ chargerId: quickBookingCharger.id,
                   chargerName: quickBookingCharger.name, startsAt, hours: bestWindow.data.hours }, opener)
               }} />
         </div>
-        <DayCalendar section={calendarSection} scroller={calendarScroller} scrollRequest={scrollRequest}
+        <DayCalendar scroller={calendarScroller} jump={calendarJump} windowLoading={bookingAvailability === 'loading'}
           day={day} now={now} dayOffset={dayOffset} onDayChange={changeCalendarDay} cleanestStart={start}
           window={bestWindow.data} busyWindow={allBaysBusy ? bestWindow.data : undefined}
           selection={selection ?? highlighted}
