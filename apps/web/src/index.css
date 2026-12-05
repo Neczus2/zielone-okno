@@ -446,6 +446,10 @@ button.primary-button, .book-window { background: var(--primary); color: var(--o
 .comparison-results > div { background: var(--selected); padding: 8px; border-radius: 7px; }
 .comparison-results dt { color: var(--muted); font-size: .75rem; }
 .comparison-results dd { margin: 4px 0 0; font-size: .875rem; font-weight: 650; }
+.comparison-results button { width: 100%; margin-top: 6px; }
+@media (width < 560px) {
+  .comparison-results { grid-template-columns: minmax(0, 1fr); }
+}
 .reservation-list, .energy-sources { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .reservation-item {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;

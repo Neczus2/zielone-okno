@@ -29,6 +29,11 @@ type Props = {
   retryAvailability: () => void
 }
 
+function formatBookingRange(start: DateTime, end: DateTime) {
+  const endDate = start.hasSame(end, 'day') ? '' : `${end.toLocaleString(DateTime.DATE_MED)}, `
+  return `${start.toLocaleString(DateTime.DATE_MED)}, ${formatSlotTime(start)}–${endDate}${formatSlotTime(end)}`
+}
+
 export function BookingDialog({ booking, preferredHours, day, starts, chargers, forecast, token, onChange, onDateChange, onClose, onLogin,
   onSuccess, onConflict, onExpired, availabilityLoading, availabilityError, retryAvailability }: Props) {
   const { t, locale, errorText } = useLanguage()
@@ -92,6 +97,17 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
   ) * 10) : undefined
   const improvement = alternativeTenths === undefined || cleanTenths === undefined
     ? 0 : (alternativeTenths - cleanTenths) / 10
+  const alternativeStart = alternative && DateTime.fromISO(alternative.start, { zone: day.zone, locale })
+  const alternativeStartsAt = alternativeStart && alternativeStart.toUTC().toISO({ suppressMilliseconds: true })
+  const alternativeBooking = alternative && alternativeStartsAt && startsAt && hours && improvement > 0
+    ? { chargerId: alternative.chargerId, chargerName: alternative.chargerName,
+      startsAt: alternativeStartsAt, hours, comparisonStartsAt: startsAt }
+    : undefined
+  const alternativeBay = chargers.find(({ id }) => id === alternativeBooking?.chargerId)
+  const alternativeAvailable = alternativeBooking && alternativeStart && alternativeBay && alternativeStart.hasSame(day, 'day')
+    && alternativeStart.toMillis() >= now && !overlapsReservation(alternativeStart, alternativeBooking.hours, alternativeBay.reservations)
+  const showChoices = comparing && alternativeBooking && alternativeStart && alternativeTenths !== undefined && start && end
+  const submitDescription = status ? 'booking-status' : conflict ? 'booking-conflict' : submitReason ? 'booking-submit-reason' : undefined
   const stationSuggestion = conflict && !status && start && hours
     ? starts.filter((time) => time.toMillis() >= Math.max(now, start.toMillis()))
       .map((time) => ({ time, station: chargers.find((charger) =>
@@ -131,12 +147,17 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
     setError(undefined)
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (status || submitReason || !bay || !startsAt || !start || !hours || !end || start.toMillis() < Date.now()) return
-    const endsAt = end.toUTC().toISO({ suppressMilliseconds: true })
+    if (submitReason || !bay || !startsAt || !hours) return
+    void reserve({ chargerId: bay.id, chargerName: bay.name, startsAt, hours, comparisonStartsAt: booking.comparisonStartsAt })
+  }
+
+  async function reserve(selected: Booking) {
+    const selectedStart = DateTime.fromISO(selected.startsAt)
+    if (status || !selectedStart.isValid || selectedStart.toMillis() < Date.now()) return
+    const endsAt = selectedStart.plus({ hours: selected.hours }).toUTC().toISO({ suppressMilliseconds: true })
     if (!endsAt) return
-    const selected = { chargerId: bay.id, chargerName: bay.name, startsAt, hours, comparisonStartsAt: booking.comparisonStartsAt }
     if (!token) {
       onLogin(selected)
       return
@@ -146,7 +167,9 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
     setSubmitting(true)
     setError(undefined)
     try {
-      await createReservation(token, { chargerId: bay.id, startsAt, hours, comparisonStartsAt: selected.comparisonStartsAt })
+      await createReservation(token, {
+        chargerId: selected.chargerId, startsAt: selected.startsAt, hours: selected.hours, comparisonStartsAt: selected.comparisonStartsAt,
+      })
       onSuccess(selected, endsAt)
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) {
@@ -280,10 +303,10 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
           </p>}
           {submitReason && !conflict && <p id="booking-submit-reason" className="booking-option-reasons">{submitReason}</p>}
           <div className="action-group">
-            <button className="primary-button" disabled={!!status || !!submitReason}
-              aria-describedby={status ? 'booking-status' : conflict ? 'booking-conflict' : submitReason ? 'booking-submit-reason' : undefined}>
+            {!showChoices && <button type="submit" className="primary-button" disabled={!!status || !!submitReason}
+              aria-describedby={submitDescription}>
               {submitting ? t('bookPending') : t(token ? 'book' : 'signInToBookAction')}
-            </button>
+            </button>}
             {currentComparison && <button type="button" aria-expanded={comparing} disabled={submitting}
               onClick={() => setComparisonKey(comparing ? undefined : currentComparison)}>{t('compareBooking')}</button>}
           </div>
@@ -295,22 +318,29 @@ export function BookingDialog({ booking, preferredHours, day, starts, chargers, 
             {comparison.data && improvement <= 0 && <p role="status">
               {t(alternative ? 'noCleanerBooking' : 'noComparableBooking')}
             </p>}
-            {alternative && alternativeTenths !== undefined && improvement > 0 && <>
+            {showChoices && <>
               <dl className="comparison-results">
-                <div><dt>{t('currentBooking')}</dt><dd>{start && formatSlotTime(start)} · {cleanPercentage}</dd></div>
-                <div><dt>{t('cleanestAlternative')}</dt><dd>
-                  {formatSlotTime(DateTime.fromISO(alternative.start, { zone: day.zone, locale }))} · {alternative.chargerName} · {
-                    percentage.format(alternativeTenths / 1000)
-                  }</dd></div>
+                <div>
+                  <dt>{t('currentBooking')}</dt>
+                  <dd>{formatBookingRange(start, end)}</dd>
+                  <dd>{t('charger', { name: bay?.name ?? chargerName ?? '—' })} · {cleanPercentage}</dd>
+                  <dd><button type="submit" className="primary-button" disabled={!!status || !!submitReason}
+                    aria-describedby={submitDescription}>{t('bookCurrentTime')}</button></dd>
+                </div>
+                <div>
+                  <dt>{t('cleanestAlternative')}</dt>
+                  <dd>{formatBookingRange(alternativeStart, alternativeStart.plus({ hours: alternativeBooking.hours }))}</dd>
+                  <dd>{t('charger', { name: alternativeBooking.chargerName })} · {percentage.format(alternativeTenths / 1000)}</dd>
+                  <dd><button type="button" disabled={!!status || !alternativeAvailable || comparison.refreshing || !!comparison.error}
+                    onClick={() => {
+                      setComparisonKey(undefined)
+                      void reserve(alternativeBooking)
+                    }}>{t('bookAlternativeTime')}</button></dd>
+                </div>
               </dl>
               <p className="muted">{new Intl.NumberFormat(locale, {
                 maximumFractionDigits: 1, signDisplay: 'exceptZero',
               }).format(improvement)} {t('percentagePoints')}</p>
-              <button type="button" disabled={submitting} onClick={() => {
-                onChange({ chargerId: alternative.chargerId, chargerName: alternative.chargerName,
-                  startsAt: alternative.start, hours, comparisonStartsAt: startsAt })
-                setComparisonKey(undefined)
-              }}>{t('chooseAlternative')}</button>
             </>}
           </div>}
         </div>
