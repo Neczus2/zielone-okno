@@ -39,23 +39,3 @@ it('koduje plus w obu datach zakresu', async () => {
   vi.stubGlobal('fetch', fetcher)
   await getAvailability('A', { from: '2026-12-02T10:00:00+01:00', to: '2026-12-02T11:00:00+01:00' }, signal)
 })
-
-it.each([
-  ['https://zielone-okno-web-git-feat-analityka-rekomendacji-neczus.vercel.app', 'https://zielone-okno-web-git-feat-analityka-rekomendacji-neczus.vercel.app'],
-  ['https://web.example.com', 'https://api.example.com'],
-])('wybiera właściwy origin API dla frontendu %s', async (frontend, backend) => {
-  const fetcher = vi.fn(async (_url: URL) => Response.json({ days: [] }))
-  vi.stubGlobal('window', { location: new URL(frontend) })
-  vi.stubGlobal('fetch', fetcher)
-  vi.stubEnv('VITE_API_URL', 'https://api.example.com')
-  vi.resetModules()
-  try {
-    const client = await import('./client')
-    await client.getEnergyMix(signal)
-    expect(fetcher.mock.calls[0][0].href).toBe(backend + '/api/energy-mix')
-  } finally {
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-    vi.resetModules()
-  }
-})

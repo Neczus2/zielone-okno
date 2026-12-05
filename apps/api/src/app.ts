@@ -48,6 +48,11 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, ne
     return
   }
 
+  if (error instanceof Error && 'type' in error && error.type === 'entity.too.large') {
+    response.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Treść żądania jest za duża.' } })
+    return
+  }
+
   if (error instanceof ApiError) {
     response.status(error.status).json({ error: { code: error.code, message: error.message } })
     return

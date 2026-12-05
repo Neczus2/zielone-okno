@@ -15,6 +15,7 @@ export function translate(language: Language, key: TextKey, values?: Values) {
 const errorKeys: Partial<Record<string, TextKey>> = {
   NETWORK_ERROR: 'networkError', INVALID_RESPONSE: 'invalidResponse',
   VALIDATION_ERROR: 'validationError', UNAUTHORIZED: 'unauthorized',
+  PAYLOAD_TOO_LARGE: 'payloadTooLarge',
   CHARGER_NOT_FOUND: 'chargerNotFound', RESERVATION_NOT_FOUND: 'bookingGone',
   NOT_FOUND: 'notFound', SLOT_TAKEN: 'bookingConflict', USERNAME_TAKEN: 'usernameTaken',
   INVALID_CREDENTIALS: 'invalidCredentials', NO_CHARGING_WINDOW: 'windowUnavailable',
@@ -22,7 +23,8 @@ const errorKeys: Partial<Record<string, TextKey>> = {
 }
 
 const statusKeys: Partial<Record<number, TextKey>> = {
-  400: 'validationError', 401: 'unauthorized', 404: 'notFound', 500: 'serverError', 502: 'energyError',
+  400: 'validationError', 401: 'unauthorized', 404: 'notFound', 413: 'payloadTooLarge',
+  500: 'serverError', 502: 'energyError',
 }
 
 function languageValue(language: Language, setLanguage: (language: Language) => void) {

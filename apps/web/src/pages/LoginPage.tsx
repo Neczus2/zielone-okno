@@ -55,7 +55,6 @@ export function LoginPage({ message, focusUsername, onSuccess }: { message?: str
             {submitting ? t('sending') : creating ? t('signUp') : t('signIn')}
           </button>
         </form>
-        {!creating && <p className="muted">{t('demoAccount')}</p>}
       </section>
     </main>
   )

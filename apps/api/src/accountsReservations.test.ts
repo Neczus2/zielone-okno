@@ -92,6 +92,17 @@ it.each([
   expect(query).not.toHaveBeenCalled()
 })
 
+it('zwraca 413, gdy JSON przekracza limit rozmiaru', async () => {
+  const body = JSON.stringify({ ...credentials, password: 'a'.repeat(100 * 1024) })
+  const response = await request('/auth/register', 'POST', body)
+
+  expect(response.status).toBe(413)
+  expect(await response.json()).toEqual({
+    error: { code: 'PAYLOAD_TOO_LARGE', message: 'Treść żądania jest za duża.' },
+  })
+  expect(query).not.toHaveBeenCalled()
+})
+
 it('zwraca 409 dla zajętej nazwy', async () => {
   query.mockRejectedValueOnce(Object.assign(new Error(), { code: '23505' }))
   const response = await request('/auth/register', 'POST', JSON.stringify(credentials))

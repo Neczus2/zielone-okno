@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import { ApiError, deleteReservation, getChargers, getReservations } from '../api/client'
 import type { SavedReservation } from '../api/types'
 import { buildIcs } from '../calendar/ics'
+import { downloadFile } from '../downloadFile'
 import { useRequest } from '../hooks/useRequest'
 
 type Props = {
@@ -62,12 +63,7 @@ export function ReservationsPage({ token, onLogin, onCalendar, onExpired }: Prop
     const active = items.filter((reservation) => Date.parse(reservation.endsAt) > Date.now())
     if (!active.length) return
     const file = new Blob([buildIcs(active, new Date(), language)], { type: 'text/calendar;charset=utf-8' })
-    const url = URL.createObjectURL(file)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = t('icsFilename')
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    downloadFile(file, t('icsFilename'))
   }
 
   function clearFilters() {

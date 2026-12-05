@@ -10,7 +10,8 @@
   --lime: #C8EE5A;
   --busy: #EEF2F0;
   --danger: #A33A2B;
-  --accent-fill: #14503C;
+  --choice-fill: #14503C;
+  --accent-fill: var(--choice-fill);
   --on-accent: #FFFFFF;
   --primary: #047857;
   --primary-hover: #065f46;
@@ -123,9 +124,8 @@ button:disabled { opacity: .46; cursor: default; }
 .theme-toggle { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-color: transparent; border-radius: 9px; }
 .header-controls svg { width: 20px; height: 20px; }
 .login-button { justify-self: end; color: var(--green); font-size: .875rem; font-weight: 700; }
-.login-button[aria-pressed='true'], .theme-button[aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }
+.login-button[aria-pressed='true'] { background: var(--accent-fill); color: var(--on-accent); }
 
-.placeholder { padding-block: 36px 48px; }
 .calendar-page { display: grid; gap: 15px; padding-block: 21px 48px; }
 .calendar-layout, .calendar-planner { display: grid; gap: 12px; min-width: 0; align-content: start; }
 .calendar-layout { gap: 23px; }
@@ -139,7 +139,6 @@ h1 { font-size: 2rem; line-height: 1.13; letter-spacing: -.04em; font-weight: 69
   h1 { font-size: 2.375rem; }
 }
 h2, legend { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.02em; }
-.placeholder p { margin-top: 12px; }
 .duration { border: 0; padding: 0; margin: 0; min-width: 0; }
 .duration legend { padding: 0; margin-bottom: 8px; }
 .duration-options, .segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
@@ -156,7 +155,14 @@ h2, legend { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.02em; }
   white-space: nowrap;
 }
 .duration-options span { display: block; min-width: 44px; padding: 6px 8px; text-align: center; border-radius: 5px; cursor: pointer; }
-.duration-options input:checked + span { background: var(--accent-fill); color: var(--on-accent); font-weight: 700; }
+.duration-options input:checked + span,
+.window-recommendation .duration-options input:checked + span,
+.booking-bay-options button[aria-pressed='true'] {
+  background: var(--choice-fill);
+  border-color: var(--green);
+  color: var(--on-accent);
+}
+.duration-options input:checked + span { font-weight: 700; }
 .duration-options input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
 .duration-options input:disabled + span { cursor: default; opacity: .46; }
 
@@ -172,7 +178,6 @@ h2, legend { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.02em; }
 .window-recommendation .duration-options { display: grid; max-width: 430px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; border: 0; padding: 0; background: transparent; }
 .window-recommendation .duration-options span { min-width: 0; min-height: 45px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); font-size: .875rem; font-weight: 620; }
 .window-recommendation .duration-options span:hover { background: var(--selected); }
-.window-recommendation .duration-options input:checked + span { color: var(--ink); background: var(--selected); border-color: var(--outline); box-shadow: inset 0 0 0 1px var(--outline); font-weight: 620; }
 .recommendation-card.best-window { padding: 0; overflow: hidden; border-color: var(--recommendation-border); border-radius: 14px; }
 .recommendation-body { padding: 13px 16px 11px; }
 .recommendation-body h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; color: var(--green); font-size: .875rem; font-weight: 700; }
@@ -235,9 +240,6 @@ h2, legend { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.02em; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 4px; }
 .legend li > span { width: 11px; height: 11px; border: 1px solid var(--line); border-radius: 2px; }
-.legend .key-busy { background: var(--busy); }
-.legend .key-own { background: var(--own); border-color: var(--on-own); }
-.legend .key-window { border: 2px solid var(--green); background: var(--window); }
 .day-picker { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .day-picker button { position: relative; display: grid; justify-items: center; min-height: 46px; padding: 4px 0; border-color: transparent; border-radius: 8px; background: transparent; font-size: .875rem; }
 .day-picker button > span:not(.day-window-mark) { color: var(--muted); font-size: .625rem; }
@@ -322,7 +324,6 @@ h2, legend { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.02em; }
 }
 
 @media (max-width: 569px) {
-  .placeholder { padding-block: 26px 36px; }
   .best-window { padding: 16px; }
   .calendar :is(.reservation.own, .window-outline) .block-status { display: none; }
   .calendar .block-status-short { display: block; overflow-wrap: anywhere; }
@@ -361,15 +362,6 @@ h2, legend { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.02em; }
 .loading-skeleton { flex-basis: 100%; display: grid; gap: 8px; width: min(220px, 100%); }
 .loading-skeleton span { height: 14px; border-radius: 4px; background: var(--busy); }
 .loading-skeleton span:last-child { width: 70%; }
-.header-account { justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.header-account > span { max-width: 140px; min-width: 4ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.header-account button { flex-shrink: 0; }
-.header-actions { display: flex; gap: 4px; }
-.language-picker select {
-  height: 100%; min-height: 36px; border: 1px solid var(--line); border-radius: 7px;
-  background: var(--surface); color: var(--ink); font: inherit;
-}
-.theme-button { color: var(--green); font-size: .875rem; white-space: nowrap; }
 .content-page { display: grid; gap: 22px; padding-block: 27px 48px; }
 .page-heading p { margin-top: 7px; }
 @media (min-width: 570px) { .content-page { padding-block: 38px 55px; } }
@@ -384,7 +376,7 @@ h2, legend { font-size: 1.0625rem; font-weight: 680; letter-spacing: -.02em; }
 button.primary-button, .book-window { background: var(--primary); color: var(--on-primary); }
 .account-form, .account-form label { display: grid; gap: 8px; }
 .account-form { gap: 14px; }
-.account-form input, .account-form select, .analytics-period select, .booking-time-fields :is(input, select) {
+.account-form input, .account-form select, .booking-time-fields :is(input, select) {
   width: 100%; padding: 8px 10px; min-height: 44px;
   font: inherit; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 7px;
@@ -414,7 +406,7 @@ button.primary-button, .book-window { background: var(--primary); color: var(--o
 .booking-bay-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .booking-bay-options button { display: grid; gap: 2px; min-height: 44px; padding: 8px; text-align: start; }
 .booking-bay-options small { color: var(--muted); font-size: .75rem; }
-.booking-bay-options [aria-pressed='true'] { border-color: var(--outline); box-shadow: inset 0 0 0 1px var(--outline); }
+.booking-bay-options button[aria-pressed='true'] small { color: inherit; }
 .booking-time-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .booking-time-fields label { display: grid; min-width: 0; gap: 6px; font-weight: 700; }
 .booking-time-fields :is(input, select) { min-width: 0; font-weight: 400; }
@@ -530,14 +522,8 @@ button.primary-button, .book-window { background: var(--primary); color: var(--o
 
 @media (max-width: 719px) {
   .identity span { font-size: .75rem; }
-  .header-account { flex-direction: column; align-items: flex-end; gap: 3px; }
-  .header-account span { max-width: 180px; }
-  .header-actions button { padding-inline: 5px; font-size: .8rem; }
-  .language-picker select { min-width: 44px; min-height: 44px; font-size: .8rem; }
-  .content-page button, .booking-dialog button, .book-window, .header-account button { min-height: 44px; }
-  .duration-options span, .day-controls button { min-height: 44px; }
-  .duration-options span { align-content: center; }
-  .day-controls button { min-width: 44px; }
+  .content-page button, .booking-dialog button, .book-window { min-height: 44px; }
+  .duration-options span { min-height: 44px; align-content: center; }
 }
 @media (min-width: 740px) { .energy-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 

@@ -33,7 +33,7 @@ Na stronie możesz od razu obejrzeć kalendarz i miks. Żeby zarezerwować stano
 
 ## Najważniejsze decyzje
 
-- **Podział na dwie aplikacje.** `apps/web` to React, TypeScript i Vite, a `apps/api` to Node.js 24, Express, TypeScript, Zod i `pg`. npm workspaces pozwala używać jednego lockfile. Na Vercelu aplikacje są osobnymi projektami. Z Supabase Postgres łączy się wyłącznie backend, przez pooler i TLS z weryfikacją certyfikatu CA.
+- **Podział na dwie aplikacje.** `apps/web` to React, TypeScript i Vite, a `apps/api` to Node.js 24, Express, TypeScript, Zod i `pg`. npm workspaces pozwala używać jednego lockfile. Wybrałem Vercel, żeby wdrażać obie aplikacje osobno z jednego repozytorium, oraz Supabase, żeby hostować Postgresa z ograniczeniami pilnującymi rezerwacji. Backend łączy się z bazą przez pooler i TLS z weryfikacją certyfikatu CA.
 - **Czas i prognoza.** Miks grupuję według dni w `Europe/London`, a godziny w kalendarzu pokazuję w strefie użytkownika. Miks uśrednia dostępne półgodziny i pokazuje braki. Najczystsze okno na jutro i pojutrze wymaga ciągłej prognozy dla 1–6 godzin i może przejść przez północ. Czysta energia to biomasa, energia jądrowa, wodna, wiatrowa i słoneczna. [Carbon Intensity API](https://carbon-intensity.github.io/api-definitions/?shell#get-generation-from-to)
 - **Konflikty rezerwacji.** Postgres blokuje nakładające się terminy na tym samym stanowisku także przy równoczesnych zapisach. Terminy, które tylko się stykają, są dozwolone. API zgłasza konflikt jako `409`. Ręczna rezerwacja działa również wtedy, gdy brakuje prognozy.
 - **Konta.** Hasła haszuję przy użyciu bcrypt, a sesja korzysta z JWT ważnego 7 dni. Token jest w `localStorage`, żeby sesja działała po odświeżeniu. Przy XSS skrypt uruchomiony w tej samej domenie może go odczytać. W wersji demo pominąłem reset hasła, e-maile i limit prób logowania.
@@ -67,4 +67,4 @@ Testy Vitest uruchamiają się bez połączenia z Supabase i Carbon Intensity AP
 | Rezerwacje | `GET /api/reservations`, `POST /api/reservations`, `DELETE /api/reservations/:id` |
 | Analityka | `GET /api/analytics?period=30` |
 
-Rezerwacje i analityka wymagają `Authorization: Bearer <token>`. Przy odczycie dostępności token jest opcjonalny i pozwala oznaczyć własne terminy. Daty w żądaniach podawaj w ISO 8601 ze strefą, np. `2026-12-07T10:00:00Z`.
+Rezerwacje i analityka wymagają `Authorization: Bearer <token>`. Przy odczycie dostępności token jest opcjonalny i pozwala oznaczyć własne terminy. Zakres zapytania o dostępność to maksymalnie 48 godzin. Daty podawaj w ISO 8601 ze strefą, np. `2026-12-07T10:00:00Z`. JSON przekraczający limit 100 KiB zwraca `413`.

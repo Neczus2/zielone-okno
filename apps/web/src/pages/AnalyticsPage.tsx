@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, getAnalytics } from '../api/client'
 import type { AnalyticsPeriod } from '../api/types'
+import { downloadFile } from '../downloadFile'
 import { useRequest } from '../hooks/useRequest'
 import { useLanguage, type TextKey } from '../i18n/language'
 
@@ -10,9 +11,9 @@ const periods = [
 ] as const satisfies readonly [AnalyticsPeriod, TextKey][]
 
 const outcomes = [
-  { id: 'match', label: 'inRecommendedWindow', value: true },
-  { id: 'outside', label: 'outsideRecommendedWindow', value: false },
-  { id: 'unknown', label: 'unknownRecommendation', value: null },
+  { id: 'match', label: 'inRecommendedWindow' },
+  { id: 'outside', label: 'outsideRecommendedWindow' },
+  { id: 'unknown', label: 'unknownRecommendation' },
 ] as const
 
 function outcome(value: boolean | null | undefined) {
@@ -49,12 +50,8 @@ export function AnalyticsPage({ token, onLogin, onExpired }: {
       ]),
     ]
     const csv = rows.map((row) => row.map((field) => '"' + field.replaceAll('"', '""') + '"').join(delimiter)).join('\r\n')
-    const url = URL.createObjectURL(new Blob(['\ufeff', csv, '\r\n'], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = t('analyticsCsvFilename', { period })
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    const file = new Blob(['\ufeff', csv, '\r\n'], { type: 'text/csv;charset=utf-8' })
+    downloadFile(file, t('analyticsCsvFilename', { period }))
   }
 
   return <section className="reservation-content">
